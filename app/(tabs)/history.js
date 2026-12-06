@@ -1,5 +1,6 @@
+import { Alert } from '../../lib/alert';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, FlatList, RefreshControl, Pressable, StyleSheet, Alert } from 'react-native';
+import { View, Text, ScrollView, FlatList, RefreshControl, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';

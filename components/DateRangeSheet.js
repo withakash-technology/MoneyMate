@@ -1,7 +1,7 @@
+import DateTimePicker from './ui/DateTimePicker';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Modal, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../constants/theme';
 import Sheet from './ui/Sheet';
 import SheetHeader from './ui/SheetHeader';
@@ -76,7 +76,7 @@ const DateRangeSheet = ({ visible, initialFrom, initialTo, onClose, onApply }) =
   const onPickerChange = (event, picked) => {
     // Android fires once per pick; iOS may fire continuously while the
     // spinner moves. Either way, we close the picker once a value lands.
-    if (Platform.OS !== 'ios') setPicking(null);
+    setPicking(null);
     if (event?.type === 'dismissed') {
       setPicking(null);
       return;
@@ -145,31 +145,12 @@ const DateRangeSheet = ({ visible, initialFrom, initialTo, onClose, onApply }) =
           />
         </ScrollView>
 
-        {picking && Platform.OS === 'ios' ? (
-          <Modal transparent animationType="fade" visible onRequestClose={() => setPicking(null)}>
-            <Pressable style={styles.dpBackdrop} onPress={() => setPicking(null)} />
-            <View style={styles.dpIosWrap}>
-              <DateTimePicker
-                value={(picking === 'from' ? from : to) || new Date()}
-                mode="date"
-                display="spinner"
-                maximumDate={new Date()}
-                onChange={onPickerChange}
-                themeVariant="dark"
-                textColor={COLORS.textPrimary}
-              />
-              <Button title="Done" onPress={() => setPicking(null)} style={{ margin: SPACING.lg }} />
-            </View>
-          </Modal>
-        ) : null}
       </Sheet>
 
-      {picking && Platform.OS !== 'ios' ? (
+      {picking ? (
         <DateTimePicker
           value={(picking === 'from' ? from : to) || new Date()}
           mode="date"
-          display="default"
-          maximumDate={new Date()}
           onChange={onPickerChange}
         />
       ) : null}

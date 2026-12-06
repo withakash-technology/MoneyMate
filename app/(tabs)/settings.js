@@ -1,6 +1,7 @@
+import DateTimePicker from '../../components/ui/DateTimePicker';
+import { Alert } from '../../lib/alert';
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Alert, Share, Modal, Platform } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { View, Text, ScrollView, Pressable, StyleSheet, Share, Modal, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,8 +23,6 @@ import { useToast } from '../../components/ui/Toast';
 import { getEngine, syncNow } from '../../lib/sync';
 import { logError } from '../../lib/log';
 import { FeatureSettingsSections } from '../../components/settings/featureSections';
-import { saveBackupToDevice, pickBackupFile, importBackup } from '../../lib/backup';
-import { getDb } from '../../lib/db/expo';
 import { supabase } from '../../lib/supabase';
 import { clearLocalDataTables, KEYS, remove } from '../../lib/storage';
 import { CURRENCY_OPTIONS, formatAmount } from '../../utils/currency';
@@ -44,7 +43,7 @@ export default function Settings() {
   const {
     transactions, categories, recurring, settings, syncStatus,
     updateBudget, updateSettings, deleteRecurring, updateRecurring,
-    profiles, activeProfile, refresh,
+    profiles, activeProfile,
   } = useData();
   const { show } = useToast();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
@@ -144,59 +143,6 @@ export default function Settings() {
   };
 
   const [syncing, setSyncing] = useState(false);
-
-  const onSaveBackup = async () => {
-    const r = await saveBackupToDevice(user?.id);
-    if (r.ok) {
-      hSuccess();
-      show('Backup saved', { variant: 'success', description: `${r.counts.transactions} transactions` });
-    } else if (r.reason !== 'cancelled') {
-      hError();
-      show('Could not save the backup', { variant: 'error', description: r.error });
-    }
-  };
-
-  // Restore only ADDS what is missing from this device, never overwrites.
-  const onRestoreBackup = async () => {
-    try {
-      const backup = await pickBackupFile();
-      if (!backup) return;
-      await syncNow({ manual: true }); // so "missing" means missing from the cloud too
-      const db = await getDb();
-      const plan = await importBackup(db, backup, { userId: user?.id, dryRun: true });
-      const n = plan.added.transactions + plan.added.profiles + plan.added.categories + plan.added.recurring_transactions;
-      if (n === 0) {
-        show('Nothing to restore', { variant: 'success', description: 'Everything in this backup is already in your account.' });
-        return;
-      }
-      Alert.alert(
-        'Restore from backup?',
-        `This will add ${plan.added.transactions} transaction${plan.added.transactions === 1 ? '' : 's'} that are missing from your account. Existing data is not changed.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Restore',
-            onPress: async () => {
-              try {
-                await importBackup(db, backup, { userId: user?.id });
-                await refresh();
-                hSuccess();
-                show('Backup restored', { variant: 'success' });
-              } catch (e) {
-                logError('settings.restore', e);
-                hError();
-                show('Restore failed', { variant: 'error', description: e?.message });
-              }
-            },
-          },
-        ]
-      );
-    } catch (e) {
-      logError('settings.restorePick', e);
-      hError();
-      show('Could not read the backup', { variant: 'error', description: e?.message });
-    }
-  };
 
   const onForceSync = async () => {
     setSyncing(true);
@@ -460,11 +406,6 @@ export default function Settings() {
           </Section>
 
           <FeatureSettingsSections Section={Section} Row={Row} RowToggle={RowToggle} />
-
-          <Section title="Backup">
-            <Row icon="download-outline" label="Save a backup file" onPress={onSaveBackup} />
-            <Row icon="refresh-circle-outline" label="Restore from backup" onPress={onRestoreBackup} />
-          </Section>
 
           {/* Danger */}
           <Section title="Danger zone">

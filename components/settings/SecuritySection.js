@@ -1,5 +1,6 @@
+import { Alert } from '../../lib/alert';
 import React, { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { SPACING } from '../../constants/theme';
 import Sheet from '../ui/Sheet';
 import SheetHeader from '../ui/SheetHeader';

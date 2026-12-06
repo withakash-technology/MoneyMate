@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoneyMate",
     "slug": "moneymate",
-    "version": "2.0.2",
+    "version": "2.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "moneymate",
@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.akash.moneymate",
-      "buildNumber": "2.0.2"
+      "buildNumber": "2.0.3"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +19,7 @@
         "backgroundColor": "#141414"
       },
       "package": "com.akash.moneymate",
-      "versionCode": 14,
+      "versionCode": 15,
       "navigationBar": {
         "backgroundColor": "#141414",
         "barStyle": "light-content"

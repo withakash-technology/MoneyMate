@@ -1,6 +1,7 @@
+import DateTimePicker from '../ui/DateTimePicker';
+import { Alert } from '../../lib/alert';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, Platform, Alert } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { View, Text, ScrollView, Pressable, Platform } from 'react-native';
 import { COLORS, FONT, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import Sheet from '../ui/Sheet';
 import SheetHeader from '../ui/SheetHeader';

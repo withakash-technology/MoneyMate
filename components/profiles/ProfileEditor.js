@@ -1,5 +1,6 @@
+import { Alert } from '../../lib/alert';
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import { CATEGORY_ICONS, CATEGORY_COLORS } from '../../constants/icons';

@@ -1,3 +1,4 @@
+import DateTimePicker from '../components/ui/DateTimePicker';
 import { KAV_BEHAVIOR } from '../constants/keyboard';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -14,7 +15,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../constants/theme';
 import GradientBackground from '../components/GradientBackground';

@@ -1,5 +1,6 @@
+import { Alert } from '../../lib/alert';
 import React, { useState } from 'react';
-import { Platform, Alert } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { useFeature } from '../../context/data/DataProvider';
 import { useToast } from '../ui/Toast';
 import { hasPermission, requestPermission } from '../../modules/sms-inbox';
@@ -37,7 +38,16 @@ const SmsSection = ({ Section, Row, RowToggle }) => {
     if (!next) { await api.setEnabled(false); return; }
     const ok = (await hasPermission()) || (await requestPermission());
     if (!ok) {
-      Alert.alert('SMS access needed', 'Without permission to read messages, MoneyMate cannot suggest transactions. You can allow it later in your phone settings.');
+      // Android 13+ blocks SMS access for apps installed outside Play Store
+      // ("App was denied access"). The user must allow restricted settings first.
+      Alert.alert(
+        'SMS access needed',
+        'Android blocks SMS access for apps installed outside Play Store until you allow it. Open App info, tap the ⋮ menu, choose "Allow restricted settings", then turn on SMS here.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open app info', onPress: () => Linking.openSettings() },
+        ],
+      );
       return;
     }
     await api.setEnabled(true);

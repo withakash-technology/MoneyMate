@@ -14,6 +14,8 @@ import { ensureFirstLaunchPermission } from '../lib/notifications';
 import AppLockGate from '../components/AppLockGate';
 import RemindersBootstrap from '../components/RemindersBootstrap';
 import ErrorBoundary from '../components/ErrorBoundary';
+import DialogHost from '../components/ui/DialogHost';
+import UpdateChecker from '../components/UpdateChecker';
 import { initSentry, wrapRoot } from '../lib/sentry';
 
 initSentry();
@@ -82,8 +84,10 @@ function ThemedApp() {
             <ToastProvider key={version}>
               <AppLockGate>
                 <RemindersBootstrap />
+                <UpdateChecker />
                 <RootStack />
               </AppLockGate>
+            <DialogHost />
             </ToastProvider>
           </DataProvider>
         </AuthProvider>

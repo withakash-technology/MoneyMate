@@ -1,7 +1,8 @@
+import DateTimePicker from '../ui/DateTimePicker';
+import { Alert } from '../../lib/alert';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { SPACING } from '../../constants/theme';
 import Sheet from '../ui/Sheet';
 import SheetHeader from '../ui/SheetHeader';
@@ -42,7 +43,7 @@ const RemindersSection = ({ Section, Row, RowToggle }) => {
   }, []);
 
   const onTimeChange = (event, date) => {
-    if (Platform.OS === 'android') setPicking(false);
+    setPicking(false);
     if (event?.type === 'dismissed' || !date) return;
     update({ hour: date.getHours(), minute: date.getMinutes() });
   };
@@ -68,17 +69,8 @@ const RemindersSection = ({ Section, Row, RowToggle }) => {
       />
       <Row icon="receipt-outline" label="Bills & subscriptions" onPress={() => router.push('/bills')} />
 
-      {picking && Platform.OS === 'android' ? (
-        <DateTimePicker value={pickerValue} mode="time" is24Hour={false} onChange={onTimeChange} />
-      ) : null}
-      {Platform.OS !== 'android' ? (
-        <Sheet visible={picking} onClose={() => setPicking(false)}>
-          <SheetHeader title="Reminder time" onClose={() => setPicking(false)} />
-          <View style={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge }}>
-            <DateTimePicker value={pickerValue} mode="time" display="spinner" onChange={onTimeChange} />
-            <Button title="Done" onPress={() => setPicking(false)} />
-          </View>
-        </Sheet>
+      {picking ? (
+        <DateTimePicker value={pickerValue} mode="time" onChange={onTimeChange} />
       ) : null}
     </Section>
   );
