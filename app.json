@@ -85,7 +85,13 @@
       "@react-native-google-signin/google-signin",
       "expo-secure-store",
       "@sentry/react-native",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow MoneyMate to use Face ID to unlock the app."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

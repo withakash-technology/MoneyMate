@@ -73,7 +73,8 @@ export const advanceRecurring = (date, frequency, anchorDay) => {
   const d = safeParse(date);
   if (frequency === 'daily') return addDays(d, 1);
   if (frequency === 'weekly') return addWeeks(d, 1);
-  const next = addMonths(d, 1);
+  // Yearly = 12 months, so Feb 29 -> Feb 28 (non-leap) -> back to Feb 29.
+  const next = addMonths(d, frequency === 'yearly' ? 12 : 1);
   if (anchorDay) {
     next.setDate(Math.min(anchorDay, endOfMonth(next).getDate()));
   }

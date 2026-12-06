@@ -11,6 +11,8 @@ import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { DataProvider } from '../context/data/DataProvider';
 import { ToastProvider } from '../components/ui/Toast';
 import { ensureFirstLaunchPermission } from '../lib/notifications';
+import AppLockGate from '../components/AppLockGate';
+import RemindersBootstrap from '../components/RemindersBootstrap';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { initSentry, wrapRoot } from '../lib/sentry';
 
@@ -78,7 +80,10 @@ function ThemedApp() {
         <AuthProvider>
           <DataProvider>
             <ToastProvider key={version}>
-              <RootStack />
+              <AppLockGate>
+                <RemindersBootstrap />
+                <RootStack />
+              </AppLockGate>
             </ToastProvider>
           </DataProvider>
         </AuthProvider>
