@@ -1,5 +1,59 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Platform, Alert } from 'react-native';
+import { useFeature } from '../../context/data/DataProvider';
+import { useToast } from '../ui/Toast';
+import { hasPermission, requestPermission } from '../../modules/sms-inbox';
+import { logError } from '../../lib/log';
 
-// STUB (sms feature - receives { Section, Row, RowToggle }): replace with the real component. Renders nothing for now.
-const SmsSection = () => null;
+// Settings: opt in to suggestions from SMS. Android only.
+const SmsSection = ({ Section, Row, RowToggle }) => {
+  const { data, api } = useFeature('sms');
+  const { show } = useToast();
+  const [busy, setBusy] = useState(false);
+  if (Platform.OS !== 'android' || !api?.setEnabled) return null;
+
+  const enabled = !!data?.enabled;
+
+  const scanNow = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (!(await hasPermission())) {
+        show('Allow SMS access first', { variant: 'error' });
+        return;
+      }
+      const res = await api.scan();
+      if (res?.status === 'ok') show(res.added ? `${res.added} new found` : 'Nothing new', { variant: 'success' });
+      else if (res?.status === 'error') show('Could not read messages', { variant: 'error' });
+    } catch (e) {
+      logError('SmsSection.scan', e);
+      show('Could not read messages', { variant: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onToggle = async (next) => {
+    if (!next) { await api.setEnabled(false); return; }
+    const ok = (await hasPermission()) || (await requestPermission());
+    if (!ok) {
+      Alert.alert('SMS access needed', 'Without permission to read messages, MoneyMate cannot suggest transactions. You can allow it later in your phone settings.');
+      return;
+    }
+    await api.setEnabled(true);
+    scanNow();
+  };
+
+  return (
+    <Section title="SMS suggestions">
+      <RowToggle icon="chatbubble-ellipses-outline" label="Suggest transactions from SMS" value={enabled} onChange={onToggle} />
+      <Row
+        icon="shield-checkmark-outline"
+        label="Messages stay on this phone. Only transactions you approve are saved and synced."
+      />
+      {enabled ? <Row icon="refresh-outline" label={busy ? 'Scanning...' : 'Scan now'} onPress={scanNow} /> : null}
+    </Section>
+  );
+};
+
 export default SmsSection;
