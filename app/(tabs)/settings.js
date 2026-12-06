@@ -96,6 +96,13 @@ export default function Settings() {
   };
 
   const onStartUpdate = async () => {
+    // A major version is signed with a new key and can't install over this
+    // app: send the user through the sync / backup / reinstall steps instead.
+    if (updateInfo?.requiresReinstall) {
+      setUpdateModalOpen(false);
+      router.push('/prepare-v2');
+      return;
+    }
     if (!updateInfo?.apkUrl) {
       hError();
       show('Download URL is missing', {
@@ -689,6 +696,7 @@ export default function Settings() {
           latest={updateInfo?.latest}
           releaseNotes={updateInfo?.releaseNotes}
           mandatory={updateInfo?.mandatory}
+          requiresReinstall={updateInfo?.requiresReinstall}
           downloading={updateDownloading}
           onUpdate={onStartUpdate}
           onClose={() => setUpdateModalOpen(false)}

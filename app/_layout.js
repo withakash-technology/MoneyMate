@@ -42,6 +42,7 @@ function RootStack() {
           }}
         />
         <Stack.Screen name="transaction/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="prepare-v2" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
     </Stack>
   );

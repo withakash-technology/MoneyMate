@@ -13,6 +13,7 @@ const UpdateModal = ({
   latest,
   releaseNotes,
   mandatory,
+  requiresReinstall,
   downloading,
   onUpdate,
   onClose,
@@ -30,7 +31,9 @@ const UpdateModal = ({
 
           <Text style={styles.title}>Update available</Text>
           <Text style={styles.subtitle}>
-            {mandatory ? 'This update is required to keep using MoneyMate.' : 'A new version of MoneyMate is ready to install.'}
+            {requiresReinstall
+              ? 'This version needs a one-time reinstall. We will guide you so nothing is lost.'
+              : mandatory ? 'This update is required to keep using MoneyMate.' : 'A new version of MoneyMate is ready to install.'}
           </Text>
 
           <View style={styles.versionRow}>
@@ -55,7 +58,7 @@ const UpdateModal = ({
           ) : null}
 
           <Button
-            title={downloading ? 'Opening download…' : 'Update now'}
+            title={downloading ? 'Opening download…' : requiresReinstall ? 'Prepare to update' : 'Update now'}
             onPress={onUpdate}
             loading={downloading}
             disabled={downloading}

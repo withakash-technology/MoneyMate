@@ -25,3 +25,6 @@ android/app/*.jks
 
 # Local APK builds
 builds/
+
+# Claude Code local settings
+.claude/settings.local.json
