@@ -25,7 +25,8 @@
         "barStyle": "light-content"
       },
       "permissions": [
-        "NOTIFICATIONS"
+        "NOTIFICATIONS",
+        "READ_SMS"
       ],
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
