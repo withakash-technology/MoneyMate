@@ -5,8 +5,8 @@ import { COLORS, FONT, SPACING, themedStyles } from '../constants/theme';
 import CategoryIcon from './ui/CategoryIcon';
 import { hLight } from '../utils/haptics';
 
-// Four shortcuts under the balance card: the two things people do most
-// (log an expense / income) and the two places they go next.
+// Shortcuts under the balance card: log an expense / income, and Dena-Paona
+// (Stats and History are one tap away in the tab bar).
 const QuickActions = ({ expenseOnly = false }) => {
   const router = useRouter();
   const actions = [
@@ -14,8 +14,7 @@ const QuickActions = ({ expenseOnly = false }) => {
     ...(expenseOnly
       ? []
       : [{ key: 'income', label: 'Income', icon: 'add', color: COLORS.income, go: () => router.push({ pathname: '/add-transaction', params: { type: 'income' } }) }]),
-    { key: 'stats', label: 'Stats', icon: 'pie-chart-outline', color: COLORS.primary, go: () => router.push('/(tabs)/analytics') },
-    { key: 'history', label: 'History', icon: 'receipt-outline', color: COLORS.accent, go: () => router.push('/(tabs)/history') },
+    { key: 'debts', label: 'Dena-Paona', icon: 'swap-horizontal', color: COLORS.primary, go: () => router.push('/debts') },
   ];
 
   return (
