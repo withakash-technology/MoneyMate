@@ -27,7 +27,8 @@ export const formatAmount = (value, currency = 'BDT', options = {}) => {
 export const formatSigned = (value, type, currency = 'BDT') => {
   const num = Math.abs(Number(value || 0));
   const symbol = getCurrencySymbol(currency);
-  const prefix = type === 'income' ? '+' : '-';
+  // Transfers are neutral: money only moves between the user's own wallets.
+  const prefix = type === 'income' ? '+' : type === 'transfer' ? '' : '-';
   const fixed = num.toFixed(0);
   const withCommas = fixed.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${prefix}${symbol}${withCommas}`;

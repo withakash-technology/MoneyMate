@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, FlatList, RefreshControl, Pressable, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
@@ -11,7 +11,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import TransactionRow from '../../components/transactions/TransactionRow';
 import DownloadPdfSheet from '../../components/DownloadPdfSheet';
 import DateRangeSheet from '../../components/DateRangeSheet';
-import { useData } from '../../context/data/DataProvider';
+import { useData, useFeature } from '../../context/data/DataProvider';
 import { fmtRelative, monthRange, subMonths, safeParse, fmt, startOfDay, endOfDay } from '../../utils/date';
 import { formatAmount } from '../../utils/currency';
 import { useToast } from '../../components/ui/Toast';
@@ -30,6 +30,12 @@ export default function History() {
   const router = useRouter();
   const { transactions, categories, settings, deleteTransaction, refresh, activeProfile } = useData();
   const { show } = useToast();
+  const { data: walletData } = useFeature('wallets');
+  const params = useLocalSearchParams();
+  const [walletFilter, setWalletFilter] = useState(typeof params.wallet_id === 'string' ? params.wallet_id : null);
+  useEffect(() => { if (typeof params.wallet_id === 'string') setWalletFilter(params.wallet_id); }, [params.wallet_id]);
+  const wallets = useMemo(() => (walletData?.wallets || []).filter((w) => (!activeProfile?.id || w.profile_id === activeProfile.id) && (!w.is_archived || w.id === walletFilter)), [walletData, walletFilter, activeProfile?.id]);
+  const defaultWalletIds = useMemo(() => new Set((walletData?.wallets || []).filter((w) => w.is_default).map((w) => w.id)), [walletData]);
   const [query, setQuery] = useState('');
   // Default to "This month" — opening History now lands on the current
   // month's spending, which is what most users want to see first.
@@ -51,6 +57,11 @@ export default function History() {
 
   const filtered = useMemo(() => {
     let list = [...transactions];
+    if (walletFilter) {
+      // Rows with no wallet belong to the default Cash wallet.
+      const isDefault = defaultWalletIds.has(walletFilter);
+      list = list.filter((t) => t.wallet_id === walletFilter || t.to_wallet_id === walletFilter || (isDefault && !t.wallet_id));
+    }
     if (filter === 'income' || filter === 'expense') {
       list = list.filter((t) => t.type === filter);
     } else if (filter === 'this_month') {
@@ -86,7 +97,7 @@ export default function History() {
     }
     list.sort((a, b) => new Date(b.created_at || b.date) - new Date(a.created_at || a.date));
     return list;
-  }, [transactions, categories, filter, query, customRange.from, customRange.to]);
+  }, [transactions, categories, filter, query, customRange.from, customRange.to, walletFilter, defaultWalletIds]);
 
   // One card per day: header shows the day and its net, rows below.
   const sections = useMemo(() => {
@@ -100,7 +111,8 @@ export default function History() {
       key: `d-${title}`,
       title,
       items,
-      net: items.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * t.amount_minor, 0) / 100,
+      // Transfers only move money between wallets, so they never count toward the day's net.
+      net: items.reduce((s, t) => s + (t.type === 'income' ? t.amount_minor : t.type === 'expense' ? -t.amount_minor : 0), 0) / 100,
     }));
   }, [filtered]);
 
@@ -238,6 +250,17 @@ export default function History() {
             })}
           </ScrollView>
         </View>
+
+        {wallets.length > 1 ? (
+          <View style={styles.filterBar}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: SPACING.xl, gap: SPACING.sm }}>
+              <Chip size="sm" label="All wallets" icon="wallet-outline" selected={!walletFilter} onPress={() => setWalletFilter(null)} />
+              {wallets.map((w) => (
+                <Chip key={w.id} size="sm" label={w.name} selected={walletFilter === w.id} onPress={() => setWalletFilter(walletFilter === w.id ? null : w.id)} />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {sections.length === 0 ? (
           <View style={styles.emptyWrap}>

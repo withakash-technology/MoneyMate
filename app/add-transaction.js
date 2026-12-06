@@ -23,17 +23,25 @@ import SegmentedControl from '../components/ui/SegmentedControl';
 import Toggle from '../components/ui/Toggle';
 import Input from '../components/ui/Input';
 import CategoryIcon from '../components/ui/CategoryIcon';
-import { useData } from '../context/data/DataProvider';
+import { useData, useFeature } from '../context/data/DataProvider';
 import { useToast } from '../components/ui/Toast';
 import { hSuccess, hError, hSelection } from '../utils/haptics';
 import { logError } from '../lib/log';
 import { fmtRelative, advanceRecurring } from '../utils/date';
 import { getCurrencySymbol } from '../utils/currency';
-import { parseAmountInput, toInputText } from '../lib/money';
+import { parseAmountInput, toInputText, percentOf } from '../lib/money';
+import { getJSON, setJSON } from '../lib/storage';
+
+const FEES_CATEGORY_ID = '00000000-0000-0000-0001-000000000010';
+const lastWalletKey = (profileId) => `@moneymate:last_wallet:${profileId || 'default'}`;
+const TYPES = ['expense', 'income', 'transfer'];
+
 
 export default function AddTransaction() {
   const router = useRouter();
-  const { id, type: typeParam } = useLocalSearchParams();
+  const params = useLocalSearchParams();
+  const { id } = params;
+  const str = (v) => (typeof v === 'string' && v ? v : undefined);
   const isEdit = !!id;
   const {
     categories,
@@ -50,27 +58,77 @@ export default function AddTransaction() {
   // control is hidden and the type is locked to 'expense' below.
   const expenseOnly = activeProfile?.mode === 'expense_only';
   const existing = useMemo(() => transactions.find((t) => t.id === id), [transactions, id]);
-  const [type, setType] = useState(expenseOnly ? 'expense' : (existing?.type || (typeParam === 'income' ? 'income' : 'expense')));
-  const [amount, setAmount] = useState(existing ? toInputText(existing.amount_minor) : '');
-  const [title_, setTitle] = useState(existing?.title || '');
+  const { data: walletData } = useFeature('wallets');
+  // Route params prefill a NEW transaction (reminders, SMS and debts link here).
+  const pre = existing || !params ? {} : params;
+  const wantedType = existing?.type || str(pre.type);
+  const initialType = TYPES.includes(wantedType) ? wantedType : 'expense';
+  const preDate = str(pre.date) ? new Date(pre.date) : null;
+  const [type, setType] = useState(expenseOnly && initialType === 'income' ? 'expense' : initialType);
+  const [amount, setAmount] = useState(existing ? toInputText(existing.amount_minor) : (str(pre.amount) || '').replace(/[^0-9.]/g, ''));
+  const [title_, setTitle] = useState(existing?.title || str(pre.title) || '');
   const [note, setNote] = useState(existing?.note || '');
-  const [categoryId, setCategoryId] = useState(existing?.category_id || null);
-  const [date, setDate] = useState(existing ? new Date(existing.created_at || existing.date) : new Date());
+  const [categoryId, setCategoryId] = useState(existing?.category_id || str(pre.category_id) || null);
+  const [date, setDate] = useState(existing ? new Date(existing.created_at || existing.date) : (preDate && !Number.isNaN(preDate.getTime()) ? preDate : new Date()));
+  const [walletId, setWalletId] = useState(existing?.wallet_id || str(pre.wallet_id) || null);
+  const [toWalletId, setToWalletId] = useState(existing?.to_wallet_id || null);
+  const [charge, setCharge] = useState('');
+  const [chargeTouched, setChargeTouched] = useState(false);
   const [showDate, setShowDate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [recurring, setRecurring] = useState(false);
   const [frequency, setFrequency] = useState('monthly');
 
+  const catType = type === 'income' ? 'income' : 'expense';
   const filteredCats = useMemo(
-    () => categories.filter((c) => c.type === type),
-    [categories, type]
+    () => categories.filter((c) => c.type === catType),
+    [categories, catType]
   );
 
   useEffect(() => {
+    if (type === 'transfer') return;
     if (filteredCats.length > 0 && !filteredCats.find((c) => c.id === categoryId)) {
       setCategoryId(filteredCats[0].id);
     }
-  }, [filteredCats]);
+  }, [filteredCats, type]);
+
+  // Wallets of the active profile (an archived one stays selectable only if already chosen).
+  const wallets = useMemo(
+    () => (walletData?.wallets || []).filter((w) => (!activeProfile?.id || w.profile_id === activeProfile.id) && (!w.is_archived || w.id === walletId || w.id === toWalletId)),
+    [walletData, activeProfile?.id, walletId, toWalletId]
+  );
+  const defaultWallet = wallets.find((w) => w.is_default) || wallets[0];
+
+  // Default the wallet to the last one used (per profile). New entries only.
+  useEffect(() => {
+    if (isEdit || walletId || !wallets.length) return undefined;
+    let live = true;
+    (async () => {
+      const last = await getJSON(lastWalletKey(activeProfile?.id), null);
+      if (!live) return;
+      setWalletId(wallets.find((w) => w.id === last)?.id || defaultWallet?.id || null);
+    })();
+    return () => { live = false; };
+  }, [wallets.length, activeProfile?.id]);
+
+  // Transfers need two different wallets: pick a sensible "to" when entering transfer mode.
+  useEffect(() => {
+    if (type !== 'transfer' || !wallets.length) return;
+    const from = walletId || defaultWallet?.id;
+    if (!walletId && from) setWalletId(from);
+    if (!toWalletId || toWalletId === from) setToWalletId(wallets.find((w) => w.id !== from)?.id || null);
+  }, [type, wallets.length, walletId]);
+
+  const fromWallet = wallets.find((w) => w.id === walletId);
+  // Cash-out charge prefilled from the from-wallet's fee %, until the user edits it.
+  useEffect(() => {
+    if (type !== 'transfer' || isEdit || chargeTouched) return;
+    const pct = fromWallet?.fee_pct;
+    const amt = parseAmountInput(amount);
+    if (!pct || !amt) { setCharge(''); return; }
+    const fee = percentOf(amt, String(pct));
+    setCharge(fee > 0 ? toInputText(fee) : '');
+  }, [type, amount, fromWallet?.id, fromWallet?.fee_pct, chargeTouched, isEdit]);
 
   const close = () => router.back();
 
@@ -83,6 +141,18 @@ export default function AddTransaction() {
       show('Enter a valid amount', { variant: 'error' });
       return;
     }
+    const transfer = type === 'transfer';
+    if (transfer && (!walletId || !toWalletId || walletId === toWalletId)) {
+      hError();
+      show('Pick two different wallets', { variant: 'error' });
+      return;
+    }
+    const chargeMinor = transfer && !isEdit && charge.trim() ? parseAmountInput(charge) : 0;
+    if (chargeMinor == null) {
+      hError();
+      show('Enter a valid charge', { variant: 'error' });
+      return;
+    }
     setSaving(true);
     try {
       if (isEdit) {
@@ -91,7 +161,9 @@ export default function AddTransaction() {
           amount_minor: amt,
           title: title_,
           note,
-          category_id: categoryId,
+          category_id: transfer ? null : categoryId,
+          wallet_id: walletId,
+          to_wallet_id: transfer ? toWalletId : null,
           created_at: date.toISOString(),
         });
         hSuccess();
@@ -102,10 +174,23 @@ export default function AddTransaction() {
           amount_minor: amt,
           title: title_,
           note,
-          category_id: categoryId,
+          category_id: transfer ? null : categoryId,
+          wallet_id: walletId,
+          to_wallet_id: transfer ? toWalletId : null,
+          recurring_id: str(params.recurring_id),
           created_at: date.toISOString(),
         });
-        if (recurring) {
+        if (transfer && chargeMinor > 0) {
+          await addTransaction({
+            type: 'expense',
+            amount_minor: chargeMinor,
+            title: 'Cash-out charge',
+            category_id: FEES_CATEGORY_ID,
+            wallet_id: walletId,
+            created_at: date.toISOString(),
+          });
+        }
+        if (recurring && !transfer) {
           await addRecurring({
             type,
             amount_minor: amt,
@@ -119,8 +204,9 @@ export default function AddTransaction() {
           });
         }
         hSuccess();
-        show(type === 'income' ? 'Income added' : 'Expense added', { variant: 'success' });
+        show(transfer ? 'Transfer added' : type === 'income' ? 'Income added' : 'Expense added', { variant: 'success' });
       }
+      if (walletId) setJSON(lastWalletKey(activeProfile?.id), walletId).catch((e) => logError('add-transaction.lastWallet', e));
       close();
     } catch (e) {
       logError('add-transaction.save', e);
@@ -131,8 +217,25 @@ export default function AddTransaction() {
     }
   };
 
-  const accent = type === 'income' ? COLORS.income : COLORS.primary;
-  const title = isEdit ? 'Edit transaction' : type === 'income' ? 'New income' : 'New expense';
+  const accent = type === 'income' ? COLORS.income : type === 'transfer' ? COLORS.textSecondary : COLORS.primary;
+  const title = isEdit ? 'Edit transaction' : type === 'income' ? 'New income' : type === 'transfer' ? 'New transfer' : 'New expense';
+  const typeOptions = [
+    { value: 'expense', label: 'Expense' },
+    ...(expenseOnly ? [] : [{ value: 'income', label: 'Income' }]),
+    ...(wallets.length > 1 || type === 'transfer' ? [{ value: 'transfer', label: 'Transfer' }] : []),
+  ];
+  const isTransfer = type === 'transfer';
+
+  const renderWalletPicker = (label, value, onPick, exclude) => (
+    <View style={{ marginBottom: SPACING.lg }}>
+      <Text style={styles.sectionLabel}>{label}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACING.sm }} keyboardShouldPersistTaps="handled">
+        {wallets.filter((w) => w.id !== exclude).map((w) => (
+          <Chip key={w.id} size="sm" label={w.name} icon={w.icon || 'wallet-outline'} selected={value === w.id} onPress={() => onPick(w.id)} />
+        ))}
+      </ScrollView>
+    </View>
+  );
 
   return (
     <GradientBackground>
@@ -148,17 +251,14 @@ export default function AddTransaction() {
 
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: SPACING.xl }} showsVerticalScrollIndicator={false}>
             <View style={styles.body}>
-              {expenseOnly ? null : (
+              {typeOptions.length > 1 ? (
                 <SegmentedControl
-                  options={[
-                    { value: 'expense', label: 'Expense' },
-                    { value: 'income', label: 'Income' },
-                  ]}
+                  options={typeOptions}
                   value={type}
                   onChange={(v) => { hSelection(); setType(v); }}
-                  accent={type === 'income' ? COLORS.income : COLORS.expense}
+                  accent={type === 'income' ? COLORS.income : type === 'transfer' ? COLORS.textSecondary : COLORS.expense}
                 />
-              )}
+              ) : null}
 
               {/* Amount: the only thing that matters first */}
               <View style={styles.amountWrap}>
@@ -177,8 +277,28 @@ export default function AddTransaction() {
                 />
               </View>
 
-              <Text style={styles.sectionLabel}>Category</Text>
-              <View style={styles.catGrid}>
+              {isTransfer ? (
+                <>
+                  {renderWalletPicker('From', walletId, (v) => { setWalletId(v); setChargeTouched(false); if (v === toWalletId) setToWalletId(null); })}
+                  {renderWalletPicker('To', toWalletId, setToWalletId, walletId)}
+                  {!isEdit ? (
+                    <View style={styles.card}>
+                      <Input
+                        label="Charge (optional)"
+                        value={charge}
+                        onChangeText={(v) => { setChargeTouched(true); setCharge(v.replace(/[^0-9.]/g, '')); }}
+                        placeholder="0"
+                        keyboardType="decimal-pad"
+                        variant="underline"
+                        hint={fromWallet?.fee_pct ? `${fromWallet.fee_pct}% cash-out fee for ${fromWallet.name}. Saved as a separate expense.` : 'Saved as a separate expense.'}
+                      />
+                    </View>
+                  ) : null}
+                </>
+              ) : wallets.length > 1 ? renderWalletPicker('Wallet', walletId, setWalletId) : null}
+
+              {isTransfer ? null : <Text style={styles.sectionLabel}>Category</Text>}
+              <View style={[styles.catGrid, isTransfer && { display: 'none' }]}>
                 {filteredCats.map((c) => {
                   const active = categoryId === c.id;
                   return (
@@ -227,7 +347,7 @@ export default function AddTransaction() {
                   <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
                 </Pressable>
 
-                {!isEdit ? (
+                {!isEdit && !isTransfer ? (
                   <View style={[styles.row, styles.rowDivider]}>
                     <CategoryIcon name="repeat-outline" color={COLORS.accent} size={36} />
                     <Text style={styles.rowLabel}>Make recurring</Text>
@@ -236,7 +356,7 @@ export default function AddTransaction() {
                 ) : null}
               </View>
 
-              {recurring && !isEdit ? (
+              {recurring && !isEdit && !isTransfer ? (
                 <Animated.View entering={FadeIn} style={{ marginTop: SPACING.md }}>
                   <SegmentedControl
                     options={[
