@@ -11,6 +11,10 @@ import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { DataProvider } from '../context/DataContext';
 import { ToastProvider } from '../components/ui/Toast';
 import { ensureFirstLaunchPermission } from '../lib/notifications';
+import ErrorBoundary from '../components/ErrorBoundary';
+import { initSentry, wrapRoot } from '../lib/sentry';
+
+initSentry();
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -78,7 +82,7 @@ function ThemedApp() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   // Load only the 4 weights we use (instead of all 18 from @expo-google-fonts/inter).
   // Each require() pulls a single .ttf into the bundle, saving ~4-5 MB in the APK.
   const [fontsLoaded] = useFonts({
@@ -114,8 +118,12 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider>
-      <ThemedApp />
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <ThemedApp />
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
+
+export default wrapRoot(RootLayout);

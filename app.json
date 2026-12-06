@@ -82,7 +82,9 @@
       ],
       "./plugins/with-abi-splits.js",
       "./plugins/with-release-signing.js",
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      "expo-secure-store",
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": false
