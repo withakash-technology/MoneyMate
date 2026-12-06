@@ -75,7 +75,7 @@ describe('sms feature', () => {
     const bkashId = uuidFrom(`${profileId}:bk`);
     const now = new Date().toISOString();
     const sql = 'INSERT INTO wallets (id,user_id,profile_id,name,kind,is_default,is_archived,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)';
-    await db.run(sql, [cashId, 'u1', profileId, 'Cash', 'cash', 1, 0, 0, now, now]);
+    // Cash wallet is seeded by the wallets feature (same deterministic id).
     await db.run(sql, [bkashId, 'u1', profileId, 'bKash', 'bkash', 0, 0, 1, now, now]);
     await f.api.setEnabled(true);
     await f.api.scan();

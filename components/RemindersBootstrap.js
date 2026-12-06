@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
-import { useData } from '../context/data/DataProvider';
+import { useData, useFeature } from '../context/data/DataProvider';
+import { dueDebtsForReminders } from '../lib/debts';
 import { useAppLocked } from './AppLockGate';
 import { getNotifications } from '../lib/notifications';
 import {
@@ -29,7 +30,8 @@ const RemindersBootstrap = () => {
   const [foregroundTick, setForegroundTick] = useState(0);
   // Debts feed in here once the debts module exposes due dates:
   // [{ id, person_name, due_date, amount_minor, direction: 'pabo' | 'dibo' }]
-  const debts = useMemo(() => [], []);
+  const { data: debtsData } = useFeature('debts');
+  const debts = useMemo(() => (debtsData && debtsData.people ? dueDebtsForReminders(debtsData) : []), [debtsData]);
 
   useEffect(() => {
     let alive = true;

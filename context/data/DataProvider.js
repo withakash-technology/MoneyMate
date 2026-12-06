@@ -6,6 +6,7 @@ import { createDataStore } from '../../lib/data/store';
 import { computeMonthlyStats, computeMultiMonthStats } from '../../lib/data/stats';
 import { getEngine, startAutoSync, syncSoon, syncNow } from '../../lib/sync';
 import { maybeAlertBudget } from '../../lib/notifications';
+import { maybeScan } from '../../lib/smsScan';
 import { logError } from '../../lib/log';
 
 const EMPTY = {
@@ -101,7 +102,10 @@ export const DataProvider = ({ children }) => {
 
         store.processRecurringDue().catch((e) => logError('recurring', e));
         appSub = AppState.addEventListener('change', (next) => {
-          if (next === 'active') store.processRecurringDue().catch((e) => logError('recurring', e));
+          if (next === 'active') {
+            store.processRecurringDue().catch((e) => logError('recurring', e));
+            maybeScan(store.features.sms);
+          }
         });
       } catch (e) {
         logError('DataProvider.init', e);

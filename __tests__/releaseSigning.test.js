@@ -49,7 +49,7 @@ describe('with-release-signing', () => {
   test('app.json registers the plugin and blocks storage permissions', () => {
     const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8')).expo;
     expect(app.plugins).toContain('./plugins/with-release-signing.js');
-    expect(app.android.permissions).toEqual(['NOTIFICATIONS']);
+    expect(app.android.permissions).toEqual(['NOTIFICATIONS', 'READ_SMS']);
     expect(app.android.blockedPermissions).toEqual(expect.arrayContaining([
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',

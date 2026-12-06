@@ -8,11 +8,19 @@ import {
   SEND_FAILED_MESSAGE, VERIFY_FAILED_MESSAGE,
 } from '../lib/emailAuth';
 import { OFFLINE_AUTH_MESSAGE } from '../lib/network';
+import { saveRow } from '../lib/db/write';
+import { makeTestDb } from './helpers/sqliteTestAdapter';
 
-jest.mock('../lib/syncManager', () => ({
-  fullSync: jest.fn().mockResolvedValue({}),
-  queueActions: jest.fn().mockResolvedValue(undefined),
+let mockDb;
+jest.mock('../lib/db/expo', () => ({
+  getDb: async () => mockDb,
+  resetDb: async () => {
+    await mockDb.exec(`DELETE FROM outbox; DELETE FROM debt_entries; DELETE FROM people; DELETE FROM wallets;
+      DELETE FROM transactions; DELETE FROM recurring_transactions; DELETE FROM categories; DELETE FROM profiles;
+      DELETE FROM user_settings; DELETE FROM meta;`);
+  },
 }));
+jest.mock('../lib/sync', () => ({ syncNow: jest.fn().mockResolvedValue({}) }));
 
 const session = { user: { id: 'user-a', email: 'a@example.com' } };
 
@@ -139,7 +147,8 @@ describe('OTP login of the same user does not wipe local data', () => {
   test('restoreAfterLogin with priorUserId === new user keeps local tables', async () => {
     const eq = jest.fn().mockResolvedValue({ data: [{ id: 'p1', user_id: 'user-a', is_default: true }], error: null });
     supabase.from.mockReturnValue({ select: () => ({ eq }) });
-    await setJSON(KEYS.TRANSACTIONS, [{ id: 't1', amount: 5 }]);
+    mockDb = await makeTestDb();
+    await saveRow(mockDb, 'transactions', { id: 't1', user_id: 'user-a', profile_id: 'p1', type: 'expense', amount_minor: 500, title: 't', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' });
     await setJSON(KEYS.AUTH_USER, { id: 'user-a', email: 'a@example.com' });
 
     const real = createEmailAuth({
@@ -154,7 +163,7 @@ describe('OTP login of the same user does not wipe local data', () => {
     const r = await real.verifyEmailOtp('a@example.com', '123456');
 
     expect(r.ok).toBe(true);
-    expect(await getJSON(KEYS.TRANSACTIONS)).toEqual([{ id: 't1', amount: 5 }]);
+    expect((await mockDb.all('SELECT id FROM transactions')).map((r) => r.id)).toEqual(['t1']);
   });
 });
 

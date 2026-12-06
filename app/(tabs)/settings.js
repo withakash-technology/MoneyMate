@@ -429,7 +429,7 @@ export default function Settings() {
               icon="repeat-outline"
               label="Manage recurring"
               value={`${recurring.filter((r) => r.is_active).length} active`}
-              onPress={() => setRecurringSheet(true)}
+              onPress={() => router.push('/bills')}
             />
           </Section>
 
