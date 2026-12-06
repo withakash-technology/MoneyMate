@@ -84,7 +84,8 @@
       "./plugins/with-release-signing.js",
       "@react-native-google-signin/google-signin",
       "expo-secure-store",
-      "@sentry/react-native"
+      "@sentry/react-native",
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": false
