@@ -58,33 +58,41 @@ RLS policies and the auto-default-categories trigger run server-side.
 
 ## Google sign-in (the only way in)
 
-Accounts are Google-only — no passwords, no email codes. The app uses
-Supabase's Google OAuth with PKCE.
+Accounts are Google-only — no passwords, no email codes. The app shows
+Google's native account sheet and exchanges the ID token with Supabase
+(`signInWithIdToken`), so there is no browser redirect, callback URL or
+redirect allow-list to maintain.
 
-**1. Google Cloud Console** → APIs & Services → Credentials → *Create OAuth
-client ID* → type **Web application**. Add this *Authorized redirect URI*:
+It needs a **development / release build** (`bunx expo run:android`); it does
+not run in Expo Go.
 
+**1. Google Cloud Console → Credentials** create two OAuth client IDs:
+
+- **Web application** — its client ID goes in `.env` and on the server (below).
+  Add `https://<your-supabase-host>/auth/v1/callback` as an authorized redirect
+  URI (Supabase insists the provider be configured with one).
+- **Android** — package name `com.akash.moneymate` + the SHA-1 of the keystore
+  the build is signed with (`cd android && ./gradlew signingReport`; the debug
+  and release keystores have different SHA-1s, add both).
+
+**2. App `.env`** (see `.env.example`)
+
+```bash
+EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<web client id>
 ```
-https://<your-supabase-host>/auth/v1/callback
-```
 
-Google requires **https** here, so the Supabase host needs a real HTTPS domain.
-
-**2. Supabase (self-hosted: the `auth` / GoTrue service env vars)**
+**3. Supabase server** — enable the Google provider with the *web* client ID.
+On self-hosted Coolify these are the `supabase-auth` service's variables
+(`supabase/coolify-auth-env.md` lists the exact lines):
 
 ```bash
 GOTRUE_EXTERNAL_GOOGLE_ENABLED=true
-GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID=<client id>
-GOTRUE_EXTERNAL_GOOGLE_SECRET=<client secret>
+GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID=<web client id>
+GOTRUE_EXTERNAL_GOOGLE_SECRET=<web client secret>
 GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI=https://<your-supabase-host>/auth/v1/callback
-# let the app receive the OAuth redirect (the `moneymate` scheme from app.json)
-GOTRUE_URI_ALLOW_LIST=moneymate://**
-# Google-only: switch off email/password sign-up at the API too
-GOTRUE_EXTERNAL_EMAIL_ENABLED=false
 ```
 
-On hosted Supabase the same settings live in Authentication → Providers →
-Google and Authentication → URL Configuration.
+Server variables live only on the server — never in the app's `.env`.
 
 An existing email account is linked automatically when the same Google
 address signs in, so its data is kept.

@@ -22,3 +22,6 @@ android
 # Keystore (NEVER commit)
 android/app/*.keystore
 android/app/*.jks
+
+# Local APK builds
+builds/

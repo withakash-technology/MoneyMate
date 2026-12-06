@@ -1,70 +1,82 @@
 import { supabase } from '../lib/supabase';
-import { signInWithGoogle, GOOGLE_FAILED_MESSAGE } from '../lib/googleAuth';
 
-jest.mock('expo-web-browser', () => ({
-  maybeCompleteAuthSession: jest.fn(),
-  openAuthSessionAsync: jest.fn(),
+const mockGoogle = {
+  configure: jest.fn(),
+  hasPlayServices: jest.fn().mockResolvedValue(true),
+  signOut: jest.fn().mockResolvedValue(null),
+  signIn: jest.fn(),
+};
+jest.mock('@react-native-google-signin/google-signin', () => ({
+  GoogleSignin: mockGoogle,
+  statusCodes: { SIGN_IN_CANCELLED: 'SIGN_IN_CANCELLED', IN_PROGRESS: 'IN_PROGRESS' },
 }));
-jest.mock('expo-linking', () => ({ createURL: (path) => `moneymate://${path}` }));
 
-const WebBrowser = require('expo-web-browser');
+const load = () => {
+  let mod;
+  jest.isolateModules(() => {
+    mod = require('../lib/googleAuth');
+  });
+  return mod;
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
-  supabase.auth.signInWithOAuth = jest.fn().mockResolvedValue({ data: { url: 'https://auth.example/google' }, error: null });
-  supabase.auth.exchangeCodeForSession = jest.fn().mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
+  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = 'web-client-id.apps.googleusercontent.com';
+  mockGoogle.hasPlayServices.mockResolvedValue(true);
+  mockGoogle.signOut.mockResolvedValue(null);
+  supabase.auth.signInWithIdToken = jest.fn().mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
 });
 
-describe('signInWithGoogle', () => {
-  test('happy path: opens the consent URL, then trades the returned code for a session', async () => {
-    WebBrowser.openAuthSessionAsync.mockResolvedValue({ type: 'success', url: 'moneymate://auth/callback?code=abc123' });
+describe('signInWithGoogle (native)', () => {
+  test('happy path: trades Google\'s ID token for a Supabase session', async () => {
+    mockGoogle.signIn.mockResolvedValue({ type: 'success', data: { idToken: 'google-id-token' } });
+    const { signInWithGoogle } = load();
 
     const r = await signInWithGoogle();
 
-    expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider: 'google',
-        options: expect.objectContaining({ redirectTo: 'moneymate://auth/callback', skipBrowserRedirect: true }),
-      })
-    );
-    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith('https://auth.example/google', 'moneymate://auth/callback');
-    expect(supabase.auth.exchangeCodeForSession).toHaveBeenCalledWith('abc123');
+    expect(mockGoogle.configure).toHaveBeenCalledWith({ webClientId: 'web-client-id.apps.googleusercontent.com' });
+    expect(supabase.auth.signInWithIdToken).toHaveBeenCalledWith({ provider: 'google', token: 'google-id-token' });
     expect(r).toEqual({ ok: true, session: { user: { id: 'u1' } } });
   });
 
-  test('closing the browser is a cancel, not an error', async () => {
-    WebBrowser.openAuthSessionAsync.mockResolvedValue({ type: 'cancel' });
-    expect(await signInWithGoogle()).toEqual({ ok: false, cancelled: true });
-    expect(supabase.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+  test('always shows the account chooser by clearing the previous choice first', async () => {
+    mockGoogle.signIn.mockResolvedValue({ type: 'success', data: { idToken: 't' } });
+    await load().signInWithGoogle();
+    expect(mockGoogle.signOut.mock.invocationCallOrder[0]).toBeLessThan(mockGoogle.signIn.mock.invocationCallOrder[0]);
   });
 
-  test('a provider error on the redirect is surfaced', async () => {
-    WebBrowser.openAuthSessionAsync.mockResolvedValue({
-      type: 'success',
-      url: 'moneymate://auth/callback?error=access_denied&error_description=User+denied+access',
-    });
-    expect(await signInWithGoogle()).toEqual({ ok: false, error: 'User denied access' });
+  test('dismissing the Google sheet is a cancel, not an error', async () => {
+    mockGoogle.signIn.mockResolvedValue({ type: 'cancelled', data: null });
+    expect(await load().signInWithGoogle()).toEqual({ ok: false, cancelled: true });
+    expect(supabase.auth.signInWithIdToken).not.toHaveBeenCalled();
   });
 
-  test('a redirect without a code fails cleanly', async () => {
-    WebBrowser.openAuthSessionAsync.mockResolvedValue({ type: 'success', url: 'moneymate://auth/callback' });
+  test('a cancel reported as a thrown status code is also a cancel', async () => {
+    mockGoogle.signIn.mockRejectedValue({ code: 'SIGN_IN_CANCELLED', message: 'x' });
+    expect(await load().signInWithGoogle()).toEqual({ ok: false, cancelled: true });
+  });
+
+  test('no ID token returned: fails cleanly', async () => {
+    mockGoogle.signIn.mockResolvedValue({ type: 'success', data: { idToken: null } });
+    const { signInWithGoogle, GOOGLE_FAILED_MESSAGE } = load();
     expect(await signInWithGoogle()).toEqual({ ok: false, error: GOOGLE_FAILED_MESSAGE });
   });
 
-  test('a failed code exchange fails cleanly', async () => {
-    WebBrowser.openAuthSessionAsync.mockResolvedValue({ type: 'success', url: 'moneymate://auth/callback?code=bad' });
-    supabase.auth.exchangeCodeForSession.mockResolvedValue({ data: {}, error: { message: 'invalid grant' } });
-    expect(await signInWithGoogle()).toEqual({ ok: false, error: 'invalid grant' });
+  test('Supabase rejecting the token (e.g. Google not enabled on the server) is surfaced', async () => {
+    mockGoogle.signIn.mockResolvedValue({ type: 'success', data: { idToken: 't' } });
+    supabase.auth.signInWithIdToken.mockResolvedValue({ data: {}, error: { message: 'Unsupported provider: provider is not enabled' } });
+    expect(await load().signInWithGoogle()).toEqual({ ok: false, error: 'Unsupported provider: provider is not enabled' });
   });
 
-  test('Google not enabled on the server: no browser is opened', async () => {
-    supabase.auth.signInWithOAuth.mockResolvedValue({ data: {}, error: { message: 'provider is not enabled' } });
-    expect(await signInWithGoogle()).toEqual({ ok: false, error: 'provider is not enabled' });
-    expect(WebBrowser.openAuthSessionAsync).not.toHaveBeenCalled();
+  test('missing web client id: explains the build is not configured, never opens Google', async () => {
+    delete process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+    const { signInWithGoogle, GOOGLE_NOT_CONFIGURED_MESSAGE } = load();
+    expect(await signInWithGoogle()).toEqual({ ok: false, error: GOOGLE_NOT_CONFIGURED_MESSAGE });
+    expect(mockGoogle.signIn).not.toHaveBeenCalled();
   });
 
   test('never throws', async () => {
-    supabase.auth.signInWithOAuth.mockRejectedValue(new Error('network'));
-    expect(await signInWithGoogle()).toEqual({ ok: false, error: 'network' });
+    mockGoogle.signIn.mockRejectedValue(new Error('DEVELOPER_ERROR'));
+    expect(await load().signInWithGoogle()).toEqual({ ok: false, error: 'DEVELOPER_ERROR' });
   });
 });

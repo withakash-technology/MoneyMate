@@ -24,10 +24,10 @@ create policy "anyone reads app_versions"
 insert into public.app_versions (platform, version_name, version_code, apk_url, release_notes, mandatory)
 values (
   'android',
-  '1.5.0',
-  8,
-  'https://github.com/kamruj-akash/moneyMate-Cross-platform-app/releases/download/v1.5.0/app-release.apk',
-  E'• History tab now opens to This Month by default\n• New "Custom range" filter — pick any from–to date span\n• Download monthly PDF directly from History — only months with transactions are shown\n• PDF now saves straight to device (Android folder picker / iOS Files) — no more share-only\n• Better PDF rendering — proper Bengali ৳ symbol, clean print layout\n• Sync efficiency fix — no more spurious "N pending" on every cold start\n• Removed redundant Export/Backup/Restore rows from Settings',
+  '1.6.0',
+  9,
+  'https://github.com/kamruj-akash/MoneyMate/releases/download/v1.6.0/MoneyMate-v1.6.0-arm64.apk',
+  E'• Sign in with Google — the only way in now (email/password and email codes removed)\n• Login is required: an account backs up your data and restores it on any phone. Data from the old "continue without account" mode is merged into your account on first sign-in\n• New look: red × ink design in Dark and Light, with Settings → Appearance (System / Light / Dark)\n• New "m." logo, app icon and splash\n• Sync is safer: no more lost changes when saving quickly, correct order for new profiles, edits keep their own timestamp, and Force sync tells the truth\n• Recurring entries no longer drift to the 28th, duplicate across devices, or flood back in after a pause\n• "Session expired" banner and a warning before logout if changes are not uploaded yet\n• Built for Android 16 (API 36); arm64 build is about 35 MB',
   false
 )
 on conflict (platform) do update
