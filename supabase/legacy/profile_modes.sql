@@ -1,3 +1,6 @@
+-- LEGACY patch for the ORIGINAL project only. A project created from
+-- migrations/0001_base_schema.sql already has this change; don't run it there.
+-- Safe to re-run: guarded so a second run changes nothing.
 -- Per-profile mode: 'salary' for the full income+expense+budget view, or
 -- 'expense_only' for users who just want to track what they spend each
 -- month (no income tracking, no net balance).

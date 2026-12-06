@@ -1,4 +1,6 @@
-
+-- LEGACY patch for the ORIGINAL project only. A project created from
+-- migrations/0001_base_schema.sql already has this change; don't run it there.
+-- Safe to re-run: guarded so a second run changes nothing.
 do $$
 begin
   if exists (

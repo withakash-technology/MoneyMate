@@ -1,3 +1,5 @@
+-- SEED (not a migration). Safe to re-run: it only ever moves the android row
+-- forward (see the version_code guard at the bottom).
 
 create table if not exists public.app_versions (
   platform       text primary key,
@@ -36,4 +38,7 @@ on conflict (platform) do update
       apk_url       = excluded.apk_url,
       release_notes = excluded.release_notes,
       mandatory     = excluded.mandatory,
-      released_at   = excluded.released_at;
+      released_at   = excluded.released_at
+  -- Never downgrade: re-running this seed after a newer release was published
+  -- must not roll the row back.
+  where public.app_versions.version_code < excluded.version_code;
