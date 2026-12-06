@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import { createEmailAuth } from '../lib/emailAuth';
 import { supabase } from '../lib/supabase';
 import { KEYS, LEGACY_KEYS, getJSON, setJSON, remove, clearAllAppData, clearLocalDataTables } from '../lib/storage';
 import { restoreAfterLogin } from '../lib/authFlow';
@@ -125,6 +126,14 @@ export const AuthProvider = ({ children }) => {
     }
   }, [completeLogin]);
 
+  // Email OTP: same flow as Google (offline check, priorUserId capture,
+  // restoring flag before the session exists, completeLogin). See
+  // lib/emailAuth.js. Send never touches `restoring` or local data.
+  const { sendEmailOtp, verifyEmailOtp } = useMemo(
+    () => createEmailAuth({ setRestoring, completeLogin }),
+    [completeLogin],
+  );
+
   const signOut = useCallback(async () => {
     // Drop AUTH_USER FIRST so the onAuthStateChange listener (which fires
     // synchronously when supabase signs out) can tell this is an explicit
@@ -164,6 +173,8 @@ export const AuthProvider = ({ children }) => {
     // See state comment: signed-in identity kept, server session lost.
     sessionExpired,
     signInWithGoogle,
+    sendEmailOtp,
+    verifyEmailOtp,
     signOut,
     deleteAllLocalData,
   };

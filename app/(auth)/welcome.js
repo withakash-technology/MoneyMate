@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, KeyboardAvoidingView, ScrollView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { COLORS, GRADIENTS, RADIUS, SHADOWS, SPACING, TEXT_STYLES, FONT, themedS
 import GradientBackground from '../../components/GradientBackground';
 import Button from '../../components/ui/Button';
 import Logo from '../../components/Logo';
+import EmailOtpForm from '../../components/auth/EmailOtpForm';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
 import { hError, hSuccess } from '../../utils/haptics';
@@ -53,6 +54,12 @@ export default function Welcome() {
   return (
     <GradientBackground>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <View style={styles.container}>
           <View style={{ flex: 1 }} />
           <View style={styles.logoStage}>
@@ -80,11 +87,19 @@ export default function Welcome() {
               icon={<Ionicons name="logo-google" size={18} color={COLORS.white} />}
             />
             {error ? <Text style={styles.error}>{error}</Text> : null}
+            <View style={styles.orRow}>
+              <View style={styles.orLine} />
+              <Text style={styles.orText}>or</Text>
+              <View style={styles.orLine} />
+            </View>
+            <EmailOtpForm onSuccess={() => router.replace('/(tabs)')} />
             <Text style={styles.fine}>
               Sign in once — your data is backed up and follows you to any phone.
             </Text>
           </Animated.View>
         </View>
+        </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -147,6 +162,9 @@ const styles = themedStyles(() => ({
     textAlign: 'center',
     marginTop: SPACING.md,
   },
+  orRow: { flexDirection: 'row', alignItems: 'center', marginVertical: SPACING.lg },
+  orLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
+  orText: { color: COLORS.textMuted, fontFamily: FONT.regular, fontSize: 12, marginHorizontal: SPACING.md },
   fine: {
     color: COLORS.textMuted,
     fontFamily: FONT.regular,
