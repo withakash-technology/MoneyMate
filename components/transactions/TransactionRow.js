@@ -5,21 +5,29 @@ import { fmtTime } from '../../utils/date';
 import { formatSigned } from '../../utils/currency';
 import { hLight } from '../../utils/haptics';
 import CategoryIcon from '../ui/CategoryIcon';
+import { useFeature } from '../../context/data/DataProvider';
 
 // One transaction: squircle category icon, title over "category · time", and
 // the signed amount on the right. Flat — the card/section around it provides
 // the container, so rows can be stacked without nested borders.
 const TransactionRow = ({ tx, category, currency = 'BDT', onPress, onLongPress, style }) => {
+  const { data: walletData } = useFeature('wallets');
   const income = tx.type === 'income';
-  const color = category?.color || (income ? COLORS.income : COLORS.expense);
-  const icon = category?.icon || (income ? 'arrow-up' : 'arrow-down');
-  const title = tx.title || (income ? 'Income' : 'Expense');
+  const transfer = tx.type === 'transfer';
+  const walletName = (id) => walletData?.wallets?.find((w) => w.id === id)?.name;
+  const fromName = walletName(tx.wallet_id) || 'Cash';
+  const toName = walletName(tx.to_wallet_id) || 'Wallet';
+  const color = transfer ? COLORS.textSecondary : category?.color || (income ? COLORS.income : COLORS.expense);
+  const icon = transfer ? 'swap-horizontal' : category?.icon || (income ? 'arrow-up' : 'arrow-down');
+  const typeLabel = transfer ? 'transfer' : income ? 'income' : 'expense';
+  const title = tx.title || (transfer ? 'Transfer' : income ? 'Income' : 'Expense');
   const amount = formatSigned(tx.amount, tx.type, currency);
+  const subLabel = transfer ? `${fromName} → ${toName}` : (category?.name || (income ? 'Income' : 'Expense'));
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${income ? 'income' : 'expense'} ${amount}`}
+      accessibilityLabel={`${title}, ${typeLabel} ${amount}`}
       onPress={() => { hLight(); onPress?.(tx); }}
       onLongPress={onLongPress ? () => onLongPress(tx) : undefined}
       android_ripple={{ color: COLORS.shimmer }}
@@ -29,10 +37,10 @@ const TransactionRow = ({ tx, category, currency = 'BDT', onPress, onLongPress, 
       <View style={styles.middle}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {category?.name || (income ? 'Income' : 'Expense')} · {fmtTime(tx.created_at || tx.date)}
+          {subLabel} · {fmtTime(tx.created_at || tx.date)}
         </Text>
       </View>
-      <Text style={[styles.amount, { color: income ? COLORS.income : COLORS.textPrimary }]}>{amount}</Text>
+      <Text style={[styles.amount, { color: income ? COLORS.income : transfer ? COLORS.textSecondary : COLORS.textPrimary }]}>{amount}</Text>
     </Pressable>
   );
 };

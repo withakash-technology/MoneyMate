@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import Button from '../../components/ui/Button';
-import { useData } from '../../context/data/DataProvider';
+import { useData, useFeature } from '../../context/data/DataProvider';
 import { useToast } from '../../components/ui/Toast';
 import { fmt, fmtTime } from '../../utils/date';
 import { formatSigned } from '../../utils/currency';
@@ -17,6 +17,7 @@ export default function TransactionDetail() {
   const { id } = useLocalSearchParams();
   const { transactions, categories, settings, deleteTransaction } = useData();
   const { show } = useToast();
+  const { data: walletData } = useFeature('wallets');
 
   const tx = useMemo(() => transactions.find((t) => t.id === id), [transactions, id]);
   if (!tx) {
@@ -37,7 +38,9 @@ export default function TransactionDetail() {
   }
 
   const cat = categories.find((c) => c.id === tx.category_id);
-  const color = cat?.color || (tx.type === 'income' ? COLORS.income : COLORS.expense);
+  const transfer = tx.type === 'transfer';
+  const color = transfer ? COLORS.textSecondary : cat?.color || (tx.type === 'income' ? COLORS.income : COLORS.expense);
+  const walletName = (wid) => walletData?.wallets?.find((w) => w.id === wid)?.name;
 
   const onDelete = () => {
     Alert.alert('Delete transaction?', 'This cannot be undone.', [
@@ -74,14 +77,14 @@ export default function TransactionDetail() {
           <View style={styles.heroWrap}>
             <View style={[styles.hero, { borderColor: `${color}40`, backgroundColor: `${color}15` }, SHADOWS.card]}>
               <View style={[styles.iconCircle, { backgroundColor: color }]}>
-                <Ionicons name={cat?.icon || (tx.type === 'income' ? 'arrow-up' : 'arrow-down')} size={28} color={COLORS.white} />
+                <Ionicons name={transfer ? 'swap-horizontal' : cat?.icon || (tx.type === 'income' ? 'arrow-up' : 'arrow-down')} size={28} color={COLORS.white} />
               </View>
               <Text style={[TEXT_STYLES.label, { color, marginTop: SPACING.lg }]}>
-                {tx.type === 'income' ? 'Income' : 'Expense'}
+                {transfer ? 'Transfer' : tx.type === 'income' ? 'Income' : 'Expense'}
               </Text>
               <Text
                 style={{
-                  color: tx.type === 'income' ? COLORS.income : COLORS.expense,
+                  color: transfer ? COLORS.textPrimary : tx.type === 'income' ? COLORS.income : COLORS.expense,
                   fontFamily: FONT.semibold,
                   fontSize: 40,
                   letterSpacing: -1.5,
@@ -98,7 +101,17 @@ export default function TransactionDetail() {
 
           <View style={{ paddingHorizontal: SPACING.xl, marginTop: SPACING.xl }}>
             <View style={styles.detailCard}>
-              <DetailRow icon="pricetag-outline" label="Category" value={cat?.name || 'Uncategorized'} />
+              {transfer ? (
+                <>
+                  <DetailRow icon="arrow-up-circle-outline" label="From" value={walletName(tx.wallet_id) || 'Cash'} />
+                  <DetailRow icon="arrow-down-circle-outline" label="To" value={walletName(tx.to_wallet_id) || 'Wallet'} />
+                </>
+              ) : (
+                <>
+                  <DetailRow icon="pricetag-outline" label="Category" value={cat?.name || 'Uncategorized'} />
+                  <DetailRow icon="wallet-outline" label="Wallet" value={walletName(tx.wallet_id) || 'Cash'} />
+                </>
+              )}
               <DetailRow icon="calendar-outline" label="Date" value={fmt(tx.created_at || tx.date, 'EEEE, MMM d, yyyy')} />
               <DetailRow icon="time-outline" label="Time" value={fmtTime(tx.created_at || tx.date)} />
               {tx.note ? <DetailRow icon="document-text-outline" label="Note" value={tx.note} /> : null}

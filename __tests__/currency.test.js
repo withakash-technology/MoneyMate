@@ -14,6 +14,10 @@ describe('currency utils', () => {
     expect(formatSigned(250, 'expense', 'BDT')).toBe('-৳250');
   });
 
+  test('formatSigned shows transfers with no sign', () => {
+    expect(formatSigned(250, 'transfer', 'BDT')).toBe('৳250');
+  });
+
   test('unknown currency code falls back to the code itself', () => {
     expect(getCurrencySymbol('XYZ')).toBe('XYZ');
   });
