@@ -1,3 +1,4 @@
+import { KAV_BEHAVIOR } from '../constants/keyboard';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -240,7 +241,7 @@ export default function AddTransaction() {
   return (
     <GradientBackground>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior={KAV_BEHAVIOR} style={{ flex: 1 }}>
           <View style={styles.headerRow}>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={10} style={styles.closeBtn}>
               <Ionicons name="close" size={22} color={COLORS.textPrimary} />

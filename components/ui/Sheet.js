@@ -1,5 +1,6 @@
+import { KAV_BEHAVIOR } from '../../constants/keyboard';
 import React, { useEffect } from 'react';
-import { Modal, View, StyleSheet, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
+import { Modal, View, StyleSheet, KeyboardAvoidingView, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -43,7 +44,7 @@ const Sheet = ({ visible, onClose, children }) => {
 
   return (
     <Modal visible={visible} animationType="none" onRequestClose={close} statusBarTranslucent>
-      <GestureHandlerRootView style={{ flex: 1 }}>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: COLORS.bg }}>
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
@@ -53,7 +54,7 @@ const Sheet = ({ visible, onClose, children }) => {
         >
           <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
             <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              behavior={KAV_BEHAVIOR}
               style={{ flex: 1 }}
             >
               <GestureDetector gesture={pan}>
