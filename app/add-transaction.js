@@ -22,6 +22,7 @@ import Chip from '../components/ui/Chip';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import Toggle from '../components/ui/Toggle';
 import Input from '../components/ui/Input';
+import CategoryIcon from '../components/ui/CategoryIcon';
 import { useData } from '../context/DataContext';
 import { useToast } from '../components/ui/Toast';
 import { hSuccess, hError, hSelection } from '../utils/haptics';
@@ -30,7 +31,7 @@ import { getCurrencySymbol } from '../utils/currency';
 
 export default function AddTransaction() {
   const router = useRouter();
-  const { id } = useLocalSearchParams();
+  const { id, type: typeParam } = useLocalSearchParams();
   const isEdit = !!id;
   const {
     categories,
@@ -47,13 +48,14 @@ export default function AddTransaction() {
   // control is hidden and the type is locked to 'expense' below.
   const expenseOnly = activeProfile?.mode === 'expense_only';
   const existing = useMemo(() => transactions.find((t) => t.id === id), [transactions, id]);
-  const [type, setType] = useState(expenseOnly ? 'expense' : (existing?.type || 'expense'));
+  const [type, setType] = useState(expenseOnly ? 'expense' : (existing?.type || (typeParam === 'income' ? 'income' : 'expense')));
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
-  const [title, setTitle] = useState(existing?.title || '');
+  const [title_, setTitle] = useState(existing?.title || '');
   const [note, setNote] = useState(existing?.note || '');
   const [categoryId, setCategoryId] = useState(existing?.category_id || null);
   const [date, setDate] = useState(existing ? new Date(existing.created_at || existing.date) : new Date());
   const [showDate, setShowDate] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [recurring, setRecurring] = useState(false);
   const [frequency, setFrequency] = useState('monthly');
 
@@ -71,18 +73,20 @@ export default function AddTransaction() {
   const close = () => router.back();
 
   const onSave = async () => {
+    if (saving) return; // a second tap while the first save runs would duplicate the transaction
     const amt = Number(amount);
     if (!amt || amt <= 0) {
       hError();
       show('Enter a valid amount', { variant: 'error' });
       return;
     }
+    setSaving(true);
     try {
       if (isEdit) {
         await updateTransaction(id, {
           type,
           amount: amt,
-          title,
+          title: title_,
           note,
           category_id: categoryId,
           created_at: date.toISOString(),
@@ -93,7 +97,7 @@ export default function AddTransaction() {
         await addTransaction({
           type,
           amount: amt,
-          title,
+          title: title_,
           note,
           category_id: categoryId,
           created_at: date.toISOString(),
@@ -102,7 +106,7 @@ export default function AddTransaction() {
           await addRecurring({
             type,
             amount: amt,
-            title,
+            title: title_,
             note,
             category_id: categoryId,
             frequency,
@@ -118,28 +122,27 @@ export default function AddTransaction() {
     } catch (e) {
       hError();
       show('Could not save transaction', { variant: 'error' });
+    } finally {
+      setSaving(false);
     }
   };
+
+  const accent = type === 'income' ? COLORS.income : COLORS.primary;
+  const title = isEdit ? 'Edit transaction' : type === 'income' ? 'New income' : 'New expense';
 
   return (
     <GradientBackground>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
-        >
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <View style={styles.headerRow}>
-            <Text style={[TEXT_STYLES.h2]}>{isEdit ? 'Edit transaction' : 'Add transaction'}</Text>
-            <Pressable onPress={close} hitSlop={10} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color={COLORS.textPrimary} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={10} style={styles.closeBtn}>
+              <Ionicons name="close" size={22} color={COLORS.textPrimary} />
             </Pressable>
+            <Text style={[TEXT_STYLES.h2, { flex: 1, textAlign: 'center' }]}>{title}</Text>
+            <View style={{ width: 44 }} />
           </View>
 
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: SPACING.huge }}
-            showsVerticalScrollIndicator={false}
-          >
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: SPACING.xl }} showsVerticalScrollIndicator={false}>
             <View style={styles.body}>
               {expenseOnly ? null : (
                 <SegmentedControl
@@ -153,42 +156,49 @@ export default function AddTransaction() {
                 />
               )}
 
+              {/* Amount: the only thing that matters first */}
               <View style={styles.amountWrap}>
-                <Text style={styles.amountPrefix}>{getCurrencySymbol(settings.currency)}</Text>
+                <Text style={[styles.amountPrefix, { color: accent }]}>{getCurrencySymbol(settings.currency)}</Text>
                 <TextInput
+                  accessibilityLabel="Amount"
                   value={amount}
                   onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ''))}
                   placeholder="0"
                   placeholderTextColor={COLORS.textMuted}
                   keyboardType="decimal-pad"
                   style={styles.amountInput}
-                  selectionColor={COLORS.primary}
+                  selectionColor={accent}
                   maxLength={10}
+                  autoFocus={!isEdit}
                 />
               </View>
 
-              <Text style={[TEXT_STYLES.label, { marginBottom: SPACING.sm }]}>Category</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: SPACING.sm, paddingRight: SPACING.lg }}
-              >
-                {filteredCats.map((c) => (
-                  <Chip
-                    key={c.id}
-                    label={c.name}
-                    icon={c.icon}
-                    color={c.color}
-                    selected={categoryId === c.id}
-                    onPress={() => setCategoryId(c.id)}
-                  />
-                ))}
-              </ScrollView>
+              <Text style={styles.sectionLabel}>Category</Text>
+              <View style={styles.catGrid}>
+                {filteredCats.map((c) => {
+                  const active = categoryId === c.id;
+                  return (
+                    <Pressable
+                      key={c.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={c.name}
+                      onPress={() => { hSelection(); setCategoryId(c.id); }}
+                      style={[styles.catTile, active && { borderColor: c.color, backgroundColor: `${c.color}1A` }]}
+                    >
+                      <CategoryIcon name={c.icon} color={c.color} size={44} solid={active} />
+                      <Text style={[styles.catName, active && { color: COLORS.textPrimary, fontFamily: FONT.semibold }]} numberOfLines={1}>
+                        {c.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-              <View style={{ marginTop: SPACING.lg }}>
+              <View style={styles.card}>
                 <Input
                   label="Title"
-                  value={title}
+                  value={title_}
                   onChangeText={setTitle}
                   placeholder="What was this for?"
                   variant="underline"
@@ -205,27 +215,25 @@ export default function AddTransaction() {
                 />
               </View>
 
-              <Pressable style={styles.row} onPress={() => setShowDate(true)}>
-                <View style={styles.rowLeft}>
-                  <Ionicons name="calendar-outline" size={20} color={COLORS.textSecondary} />
+              <View style={styles.card}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Date, ${fmtRelative(date)}`} style={styles.row} onPress={() => setShowDate(true)}>
+                  <CategoryIcon name="calendar-outline" color={COLORS.primary} size={36} />
                   <Text style={styles.rowLabel}>Date</Text>
-                </View>
-                <Text style={styles.rowValue}>{fmtRelative(date)}</Text>
-              </Pressable>
+                  <Text style={styles.rowValue}>{fmtRelative(date)}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+                </Pressable>
 
-              {!isEdit ? (
-                <View style={styles.row}>
-                  <View style={styles.rowLeft}>
-                    <Ionicons name="repeat-outline" size={20} color={COLORS.textSecondary} />
+                {!isEdit ? (
+                  <View style={[styles.row, styles.rowDivider]}>
+                    <CategoryIcon name="repeat-outline" color={COLORS.accent} size={36} />
                     <Text style={styles.rowLabel}>Make recurring</Text>
+                    <Toggle value={recurring} onChange={setRecurring} />
                   </View>
-                  <Toggle value={recurring} onChange={setRecurring} />
-                </View>
-              ) : null}
+                ) : null}
+              </View>
 
               {recurring && !isEdit ? (
                 <Animated.View entering={FadeIn} style={{ marginTop: SPACING.md }}>
-                  <Text style={[TEXT_STYLES.label, { marginBottom: SPACING.sm }]}>Frequency</Text>
                   <SegmentedControl
                     options={[
                       { value: 'daily', label: 'Daily' },
@@ -237,14 +245,13 @@ export default function AddTransaction() {
                   />
                 </Animated.View>
               ) : null}
-
-              <Button
-                title={isEdit ? 'Save changes' : 'Save transaction'}
-                onPress={onSave}
-                style={{ marginTop: SPACING.xxl }}
-              />
             </View>
           </ScrollView>
+
+          {/* Pinned so the primary action never scrolls away */}
+          <View style={styles.footer}>
+            <Button title={isEdit ? 'Save changes' : 'Save'} onPress={onSave} loading={saving} disabled={saving} />
+          </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
 
@@ -290,65 +297,32 @@ const mergeDateKeepTime = (picked, previous) => {
 };
 
 const styles = themedStyles(() => ({
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.md,
-  },
+  headerRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.xl, paddingTop: SPACING.md, paddingBottom: SPACING.sm },
   closeBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
+    width: 44, height: 44, borderRadius: 16, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
     alignItems: 'center', justifyContent: 'center',
   },
-  body: {
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.sm,
-  },
-  amountWrap: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'center',
-    marginVertical: SPACING.xxxl,
-  },
-  amountPrefix: {
-    color: COLORS.textMuted,
-    fontFamily: FONT.regular,
-    fontSize: 30,
-    marginRight: SPACING.sm,
-  },
+  body: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.sm },
+  amountWrap: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', marginTop: SPACING.xxl, marginBottom: SPACING.xl },
+  amountPrefix: { fontFamily: FONT.semibold, fontSize: 32, marginRight: SPACING.sm },
   amountInput: {
-    color: COLORS.textPrimary,
-    fontFamily: FONT.semibold,
-    fontSize: 56,
-    letterSpacing: -2,
-    minWidth: 100,
-    textAlign: 'left',
-    padding: 0,
+    color: COLORS.textPrimary, fontFamily: FONT.bold, fontSize: 60, letterSpacing: -2.5, minWidth: 80, textAlign: 'left', padding: 0,
+    // react-native-web: no focus ring, and don't stretch across the row
+    ...Platform.select({ web: { outlineStyle: 'none', width: 220 } }),
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: SPACING.md,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    marginTop: SPACING.sm,
+  sectionLabel: { color: COLORS.textSecondary, fontFamily: FONT.semibold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: SPACING.md },
+  catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.xl },
+  catTile: {
+    width: '23.2%', alignItems: 'center', paddingVertical: SPACING.md, paddingHorizontal: 4,
+    borderRadius: 20, borderWidth: 1.5, borderColor: COLORS.border, backgroundColor: COLORS.surface, minHeight: 92,
   },
-  rowLeft: { flexDirection: 'row', alignItems: 'center' },
-  rowLabel: {
-    color: COLORS.textPrimary,
-    fontFamily: FONT.medium,
-    fontSize: 15,
-    marginLeft: SPACING.md,
-  },
-  rowValue: {
-    color: COLORS.textSecondary,
-    fontFamily: FONT.medium,
-    fontSize: 14,
-  },
+  catName: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 11.5, marginTop: 8 },
+  card: { backgroundColor: COLORS.surface, borderRadius: 24, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, marginBottom: SPACING.md },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 60 },
+  rowDivider: { borderTopWidth: 1, borderTopColor: COLORS.border },
+  rowLabel: { flex: 1, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15, marginLeft: SPACING.md },
+  rowValue: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 14, marginRight: 6 },
+  footer: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.sm, paddingBottom: SPACING.md },
 }));
 
 const modalStyles = themedStyles(() => ({

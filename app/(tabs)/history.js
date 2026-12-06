@@ -88,7 +88,7 @@ export default function History() {
     return list;
   }, [transactions, categories, filter, query, customRange.from, customRange.to]);
 
-  // Group by date
+  // One card per day: header shows the day and its net, rows below.
   const sections = useMemo(() => {
     const map = new Map();
     for (const t of filtered) {
@@ -96,12 +96,12 @@ export default function History() {
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(t);
     }
-    const result = [];
-    for (const [title, items] of map) {
-      result.push({ type: 'header', title, key: `h-${title}` });
-      for (const it of items) result.push({ type: 'item', tx: it, key: `t-${it.id}` });
-    }
-    return result;
+    return Array.from(map, ([title, items]) => ({
+      key: `d-${title}`,
+      title,
+      items,
+      net: items.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * Number(t.amount), 0),
+    }));
   }, [filtered]);
 
   const totalIncome = filtered.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
@@ -132,29 +132,30 @@ export default function History() {
     ]);
   };
 
-  const renderItem = ({ item }) => {
-    if (item.type === 'header') {
-      return (
-        <View style={styles.dateHeader}>
-          <Text style={TEXT_STYLES.label}>{item.title}</Text>
-        </View>
-      );
-    }
-    const cat = categories.find((c) => c.id === item.tx.category_id);
-    return (
-      <Pressable
-        onLongPress={() => onDelete(item.tx)}
-        style={styles.itemCard}
-      >
-        <TransactionRow
-          tx={item.tx}
-          category={cat}
-          currency={settings.currency}
-          onPress={() => router.push(`/transaction/${item.tx.id}`)}
-        />
-      </Pressable>
-    );
-  };
+  const renderItem = ({ item }) => (
+    <View style={styles.dayWrap}>
+      <View style={styles.dayHeader}>
+        <Text style={styles.dayTitle}>{item.title}</Text>
+        <Text style={[styles.dayNet, { color: item.net >= 0 ? COLORS.income : COLORS.textSecondary }]}>
+          {item.net >= 0 ? '+' : '-'}{formatAmount(Math.abs(item.net), settings.currency)}
+        </Text>
+      </View>
+      <View style={styles.dayCard}>
+        {item.items.map((tx, i) => (
+          <View key={tx.id}>
+            <TransactionRow
+              tx={tx}
+              category={categories.find((c) => c.id === tx.category_id)}
+              currency={settings.currency}
+              onPress={() => router.push(`/transaction/${tx.id}`)}
+              onLongPress={onDelete}
+            />
+            {i < item.items.length - 1 ? <View style={styles.separator} /> : null}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
 
   return (
     <GradientBackground>
@@ -163,8 +164,22 @@ export default function History() {
           <View style={{ flex: 1 }}>
             <Text style={[TEXT_STYLES.h1]}>History</Text>
             <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 14, marginTop: 4 }}>
-              {filtered.length} {filtered.length === 1 ? 'transaction' : 'transactions'} · {formatAmount(totalIncome - totalExpense, settings.currency)}
+              {filtered.length} {filtered.length === 1 ? 'transaction' : 'transactions'}
             </Text>
+            {totalIncome > 0 || totalExpense > 0 ? (
+              <View style={{ flexDirection: 'row', marginTop: 6, gap: SPACING.md }}>
+                {totalIncome > 0 ? (
+                  <Text style={{ color: COLORS.income, fontFamily: FONT.semibold, fontSize: 13 }}>
+                    +{formatAmount(totalIncome, settings.currency)}
+                  </Text>
+                ) : null}
+                {totalExpense > 0 ? (
+                  <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 13 }}>
+                    -{formatAmount(totalExpense, settings.currency)}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
           </View>
           <Pressable
             onPress={() => setDownloadOpen(true)}
@@ -237,7 +252,7 @@ export default function History() {
             data={sections}
             keyExtractor={(item) => item.key}
             renderItem={renderItem}
-            contentContainerStyle={{ paddingTop: SPACING.sm, paddingBottom: 140, paddingHorizontal: SPACING.xl }}
+            contentContainerStyle={{ paddingTop: SPACING.xs, paddingBottom: 140, paddingHorizontal: SPACING.xl }}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />
@@ -298,16 +313,10 @@ const styles = themedStyles(() => ({
     justifyContent: 'center',
     paddingBottom: 120,
   },
-  dateHeader: {
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.sm,
-  },
-  itemCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: SPACING.sm,
-    overflow: 'hidden',
-  },
+  dayWrap: { marginTop: SPACING.lg },
+  dayHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: SPACING.sm, paddingHorizontal: 4 },
+  dayTitle: { color: COLORS.textPrimary, fontFamily: FONT.bold, fontSize: 16, letterSpacing: -0.2 },
+  dayNet: { fontFamily: FONT.semibold, fontSize: 13 },
+  dayCard: { backgroundColor: COLORS.surface, borderRadius: 24, borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden' },
+  separator: { height: 1, backgroundColor: COLORS.border, marginLeft: 78, marginRight: SPACING.lg },
 }));

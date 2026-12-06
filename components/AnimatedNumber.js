@@ -18,7 +18,11 @@ const AnimatedNumber = ({ value, currency = 'BDT', style, prefix = '', signed = 
   const formatted = signed
     ? `${display >= 0 ? '+' : ''}${formatAmount(display, currency)}`
     : `${prefix}${formatAmount(display, currency)}`;
-  return <Text style={style}>{formatted}</Text>;
+  return (
+    <Text style={style} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+      {formatted}
+    </Text>
+  );
 };
 
 export default AnimatedNumber;

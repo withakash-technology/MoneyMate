@@ -11,6 +11,7 @@ import Sheet from '../../components/ui/Sheet';
 import SheetHeader from '../../components/ui/SheetHeader';
 import ProfileSwitcherSheet from '../../components/profiles/ProfileSwitcherSheet';
 import Input from '../../components/ui/Input';
+import CategoryIcon from '../../components/ui/CategoryIcon';
 import Button from '../../components/ui/Button';
 import Toggle from '../../components/ui/Toggle';
 import Chip from '../../components/ui/Chip';
@@ -283,7 +284,9 @@ export default function Settings() {
             <View style={[styles.accountCard, SHADOWS.card]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.lg }}>
                 <View style={styles.avatar}>
-                  <Ionicons name="person" size={20} color={COLORS.white} />
+                  <Text style={{ color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 22 }}>
+                    {(settings.name || user?.email || '?').charAt(0).toUpperCase()}
+                  </Text>
                 </View>
                 <View style={{ flex: 1, marginLeft: SPACING.md }}>
                   <Text style={[TEXT_STYLES.h3]} numberOfLines={1}>
@@ -700,7 +703,7 @@ const Section = ({ title, children }) => (
     {title ? <Text style={[TEXT_STYLES.label, { marginBottom: SPACING.sm }]}>{title}</Text> : null}
     <View style={{
       backgroundColor: COLORS.surface,
-      borderRadius: RADIUS.lg,
+      borderRadius: 24,
       borderWidth: 1,
       borderColor: COLORS.border,
       overflow: 'hidden',
@@ -712,20 +715,18 @@ const Section = ({ title, children }) => (
 
 const Row = ({ icon, label, value, onPress, danger }) => (
   <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={value ? `${label}, ${value}` : label}
     onPress={onPress}
-    style={({ pressed }) => [
-      styles.row,
-      pressed && { backgroundColor: COLORS.surfacePressed },
-    ]}
+    android_ripple={{ color: COLORS.shimmer }}
+    style={({ pressed }) => [styles.row, pressed && { backgroundColor: COLORS.surfacePressed }]}
   >
-    <View style={[styles.rowIcon, { backgroundColor: danger ? COLORS.expenseBg : COLORS.tint }]}>
-      <Ionicons name={icon} size={18} color={danger ? COLORS.danger : COLORS.primary} />
-    </View>
-    <Text style={[{ flex: 1, color: danger ? COLORS.danger : COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }]}>
+    <CategoryIcon name={icon} color={danger ? COLORS.danger : COLORS.primary} size={38} />
+    <Text style={[{ flex: 1, marginLeft: SPACING.md, color: danger ? COLORS.danger : COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }]}>
       {label}
     </Text>
     {value ? (
-      <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13, marginRight: SPACING.sm }}>
+      <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13, marginRight: SPACING.sm }} numberOfLines={1}>
         {value}
       </Text>
     ) : null}
@@ -735,10 +736,8 @@ const Row = ({ icon, label, value, onPress, danger }) => (
 
 const RowToggle = ({ icon, label, value, onChange }) => (
   <View style={styles.row}>
-    <View style={[styles.rowIcon, { backgroundColor: COLORS.tint }]}>
-      <Ionicons name={icon} size={18} color={COLORS.primary} />
-    </View>
-    <Text style={[{ flex: 1, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }]}>{label}</Text>
+    <CategoryIcon name={icon} color={COLORS.primary} size={38} />
+    <Text style={[{ flex: 1, marginLeft: SPACING.md, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }]}>{label}</Text>
     <Toggle value={value} onChange={onChange} />
   </View>
 );
@@ -746,13 +745,13 @@ const RowToggle = ({ icon, label, value, onChange }) => (
 const styles = themedStyles(() => ({
   accountCard: {
     backgroundColor: COLORS.surfaceElevated,
-    borderRadius: RADIUS.lg,
+    borderRadius: 28,
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.lg,
   },
   avatar: {
-    width: 44, height: 44, borderRadius: 22,
+    width: 54, height: 54, borderRadius: 19,
     backgroundColor: COLORS.primary,
     alignItems: 'center', justifyContent: 'center',
   },
@@ -761,6 +760,7 @@ const styles = themedStyles(() => ({
     alignItems: 'center',
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
+    minHeight: 62,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },

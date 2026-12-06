@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import EmptyState from '../../components/ui/EmptyState';
-import PieRing from '../../components/charts/PieRing';
+import CategoryIcon from '../../components/ui/CategoryIcon';
 import BarsChart from '../../components/charts/BarsChart';
 import LineChart from '../../components/charts/LineChart';
 import { useData } from '../../context/DataContext';
@@ -68,27 +68,34 @@ export default function Analytics() {
             <Stat icon="ribbon-outline" label="Top category" value={stats.byCategory[0]?.name || '—'} color={COLORS.accent} small />
           </View>
 
-          {/* Pie */}
+          {/* Where it went: one stacked bar + a ranked list */}
           {stats.byCategory.length > 0 ? (
             <View style={styles.section}>
-              <Text style={[TEXT_STYLES.label, { marginBottom: SPACING.md }]}>Expense by category</Text>
+              <Text style={[TEXT_STYLES.label, { marginBottom: SPACING.md }]}>Where it went</Text>
               <View style={styles.card}>
-                <PieRing data={stats.byCategory} currency={settings.currency} total={stats.expense} />
-                <View style={{ marginTop: SPACING.lg }}>
+                <Text style={styles.total}>{formatAmount(stats.expense, settings.currency)}</Text>
+                <Text style={styles.totalSub}>spent in {fmtMonth(month)}</Text>
+                <View style={styles.stack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {stats.byCategory.map((c) => (
+                    <View key={c.category_id} style={{ flex: Math.max(c.amount, 1), backgroundColor: c.color }} />
+                  ))}
+                </View>
+                <View style={{ marginTop: SPACING.md }}>
                   {stats.byCategory.slice(0, 6).map((c) => {
                     const pct = stats.expense > 0 ? (c.amount / stats.expense) * 100 : 0;
                     return (
-                      <View key={c.category_id} style={styles.legendRow}>
-                        <View style={[styles.dot, { backgroundColor: c.color }]} />
-                        <Text style={{ flex: 1, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 14 }}>
-                          {c.name}
-                        </Text>
-                        <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13, marginRight: SPACING.md }}>
-                          {pct.toFixed(0)}%
-                        </Text>
-                        <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 14 }}>
-                          {formatAmount(c.amount, settings.currency)}
-                        </Text>
+                      <View key={c.category_id} style={styles.rankRow} accessible accessibilityLabel={`${c.name}, ${pct.toFixed(0)} percent, ${formatAmount(c.amount, settings.currency)}`}>
+                        <CategoryIcon name={c.icon} color={c.color} size={40} />
+                        <View style={{ flex: 1, marginLeft: SPACING.md }}>
+                          <View style={styles.rankTop}>
+                            <Text style={styles.rankName} numberOfLines={1}>{c.name}</Text>
+                            <Text style={styles.rankAmt}>{formatAmount(c.amount, settings.currency)}</Text>
+                          </View>
+                          <View style={styles.rankTrack}>
+                            <View style={[styles.rankFill, { width: `${Math.max(pct, 2)}%`, backgroundColor: c.color }]} />
+                          </View>
+                        </View>
+                        <Text style={styles.rankPct}>{pct.toFixed(0)}%</Text>
                       </View>
                     );
                   })}
@@ -97,11 +104,7 @@ export default function Analytics() {
             </View>
           ) : (
             <View style={{ marginTop: SPACING.xl }}>
-              <EmptyState
-                icon="bar-chart-outline"
-                title="No data for this month"
-                subtitle="Add some transactions to see beautiful charts"
-              />
+              <EmptyState icon="bar-chart-outline" title="No data for this month" subtitle="Add some transactions to see your charts" />
             </View>
           )}
 
@@ -200,7 +203,7 @@ const styles = themedStyles(() => ({
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.lg,
@@ -212,6 +215,16 @@ const styles = themedStyles(() => ({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
+  total: { color: COLORS.textPrimary, fontFamily: FONT.bold, fontSize: 34, letterSpacing: -1.2 },
+  totalSub: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13, marginTop: 2 },
+  stack: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2, marginTop: SPACING.lg },
+  rankRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, minHeight: 60 },
+  rankTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  rankName: { flex: 1, color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 14, marginRight: 8 },
+  rankAmt: { color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 14 },
+  rankTrack: { height: 6, borderRadius: 3, backgroundColor: COLORS.track, marginTop: 7, overflow: 'hidden' },
+  rankFill: { height: '100%', borderRadius: 3 },
+  rankPct: { width: 40, textAlign: 'right', color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 12 },
   dot: {
     width: 10, height: 10, borderRadius: 5, marginRight: SPACING.sm,
   },
