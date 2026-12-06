@@ -18,6 +18,8 @@ import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import { useToast } from "../../components/ui/Toast";
 import { COLORS, FONT, SPACING, TEXT_STYLES } from "../../constants/theme";
+import { useAuth } from "../../context/AuthContext";
+import { OFFLINE_AUTH_MESSAGE, isOnline } from "../../lib/network";
 import { supabase } from "../../lib/supabase";
 import { hError, hSuccess } from "../../utils/haptics";
 
@@ -34,6 +36,7 @@ export default function Verify() {
   const router = useRouter();
   const { email } = useLocalSearchParams();
   const { show } = useToast();
+  const { verifyOtp } = useAuth();
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -55,12 +58,14 @@ export default function Verify() {
       return setError("Enter the 6-digit code from your email");
     setLoading(true);
     try {
-      const { error: err } = await supabase.auth.verifyOtp({
+      // Goes through AuthContext so a freshly verified account gets the same
+      // post-login treatment as a password login.
+      const r = await verifyOtp({
         email: String(email || "").trim(),
         token: otp.trim(),
         type: "signup",
       });
-      if (err) throw err;
+      if (!r.ok) throw new Error(r.error);
       hSuccess();
       show("Email verified — welcome!", { variant: "success" });
       // The auth listener in AuthContext will set the session; AuthGate
@@ -77,6 +82,11 @@ export default function Verify() {
 
   const onResend = async () => {
     if (cooldown > 0 || resending) return;
+    if (!(await isOnline())) {
+      hError();
+      show("Could not resend", { variant: "error", description: OFFLINE_AUTH_MESSAGE });
+      return;
+    }
     setResending(true);
     setError(null);
     try {

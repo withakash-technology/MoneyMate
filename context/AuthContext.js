@@ -1,16 +1,21 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
-import { KEYS, getJSON, setJSON, remove, clearAllAppData, clearLocalDataTables } from '../lib/storage';
-import { startAutoSync, stopAutoSync, fullSync } from '../lib/syncManager';
+import { KEYS, LEGACY_KEYS, getJSON, setJSON, remove, clearAllAppData, clearLocalDataTables } from '../lib/storage';
+import { startAutoSync, stopAutoSync } from '../lib/syncManager';
+import { restoreAfterLogin } from '../lib/authFlow';
+import { isOnline, OFFLINE_AUTH_MESSAGE } from '../lib/network';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
-  const [isOfflineMode, setIsOfflineMode] = useState(false);
   const [bootstrapping, setBootstrapping] = useState(true);
   const [restoring, setRestoring] = useState(false);
+  // True when we still remember who the user is but Supabase no longer holds
+  // a session for them (refresh token revoked/expired). Their data is intact
+  // locally; it just can't sync until they sign in again.
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -28,11 +33,12 @@ export const AuthProvider = ({ children }) => {
     // durable identity that survives offline refresh failures.
     (async () => {
       try {
-        const offline = await getJSON(KEYS.OFFLINE_MODE, false);
         const cachedUser = await getJSON(KEYS.AUTH_USER, null);
+        // Guest mode ("Continue without account") no longer exists — drop
+        // the flag older versions left behind.
+        await remove(LEGACY_KEYS.OFFLINE_MODE);
 
         if (!mounted) return;
-        setIsOfflineMode(offline === true);
         if (cachedUser) setUser(cachedUser);
       } catch {
         // Local read failed — fall through. Worst case the user lands on
@@ -47,6 +53,7 @@ export const AuthProvider = ({ children }) => {
       // future cold starts have the latest email/id.
       if (sess) {
         setSession(sess);
+        setSessionExpired(false);
         setUser(sess.user || null);
         if (sess.user) {
           setJSON(KEYS.AUTH_USER, { id: sess.user.id, email: sess.user.email }).catch(() => {});
@@ -58,7 +65,12 @@ export const AuthProvider = ({ children }) => {
       // refresh failures. Only an explicit signOut() removes AUTH_USER.
       setSession(null);
       getJSON(KEYS.AUTH_USER, null).then((cached) => {
-        if (!cached) setUser(null);
+        if (!cached) {
+          setUser(null);
+        } else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') {
+          // Still "logged in" by identity, but the server session is gone.
+          setSessionExpired(true);
+        }
       }).catch(() => {});
     });
 
@@ -72,12 +84,36 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const signUp = useCallback(async (email, password) => {
+    if (!(await isOnline())) return { ok: false, error: OFFLINE_AUTH_MESSAGE, offline: true };
     const { data, error } = await supabase.auth.signUp({ email, password });
     if (error) return { ok: false, error: error.message };
     return { ok: true, data };
   }, []);
 
+  // Runs the shared post-login safety work. If it can't complete we sign the
+  // session out again rather than let the app carry on without knowing what
+  // the account already holds. Local tables are left alone: when the same
+  // person is signing back in, they may hold unsynced changes.
+  const completeLogin = useCallback(async (data, priorUserId) => {
+    try {
+      await restoreAfterLogin(data?.session, { priorUserId });
+      return { ok: true, data };
+    } catch (e) {
+      await remove(KEYS.AUTH_USER);
+      try { await supabase.auth.signOut(); } catch {}
+      setSession(null);
+      setUser(null);
+      return { ok: false, error: e?.message || 'Could not load your data. Please try again.' };
+    }
+  }, []);
+
   const signIn = useCallback(async (email, password) => {
+    if (!(await isOnline())) return { ok: false, error: OFFLINE_AUTH_MESSAGE, offline: true };
+
+    // Read BEFORE signing in — the auth listener overwrites AUTH_USER the
+    // moment the session is set (see restoreAfterLogin).
+    const priorUserId = (await getJSON(KEYS.AUTH_USER, null))?.id || null;
+
     // IMPORTANT: flip `restoring` BEFORE signInWithPassword. Supabase's
     // auth listener fires synchronously when the session is set, which
     // triggers DataContext's effect via user.id change. If `restoring` is
@@ -88,80 +124,30 @@ export const AuthProvider = ({ children }) => {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) return { ok: false, error: error.message };
-
-      // Account-switch protection: if previous local data belonged to a
-      // different user, wipe it before pulling cloud.
-      const newUserId = data?.session?.user?.id;
-      const lastUserId = await getJSON(KEYS.LAST_USER_ID, null);
-      if (newUserId && lastUserId && lastUserId !== newUserId) {
-        await clearLocalDataTables();
-      }
-
-      // Profile-duplication guard: when transitioning from offline mode (or
-      // a fresh install) to logged-in, the local cache may already hold a
-      // "Personal" profile that DataContext seeded during offline use. If
-      // the cloud account already has profiles, blindly pushing the local
-      // one creates a duplicate side-by-side with the cloud's existing
-      // default. So: peek at cloud first; if profiles exist there, drop
-      // local data and let pullFromCloud rehydrate from the canonical set.
-      if (newUserId) {
-        try {
-          const { data: cloudProfiles } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('user_id', newUserId);
-
-          if (cloudProfiles && cloudProfiles.length > 0) {
-            // Cloud is the source of truth. Wipe local (offline-seeded)
-            // tables so DataContext won't seed defaults again.
-            await clearLocalDataTables();
-            await setJSON(KEYS.PROFILES, cloudProfiles);
-            // Mark this user as already cloud-pushed so the DataContext
-            // push gate doesn't try to re-upload the now-empty local set.
-            const pushedMap = (await getJSON(KEYS.CLOUD_PUSHED, {})) || {};
-            pushedMap[newUserId] = true;
-            await setJSON(KEYS.CLOUD_PUSHED, pushedMap);
-          }
-        } catch {
-          // Network hiccup — fall through. fullSync below will still try
-          // to reconcile, and the worst case is the legacy duplicate
-          // behaviour (no regression vs. before this guard).
-        }
-      }
-
-      if (newUserId) await setJSON(KEYS.LAST_USER_ID, newUserId);
-
-      // Cap the post-login sync. Flaky networks were trapping users on the
-      // "Restoring your data…" loader forever. fullSync continues in the
-      // background via auto-sync; we just don't block the login UX on it.
-      const FULL_SYNC_TIMEOUT_MS = 10000;
-      try {
-        await Promise.race([
-          fullSync(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('sync_timeout')), FULL_SYNC_TIMEOUT_MS)),
-        ]);
-      } catch {
-        // ignore — auto-sync will retry
-      }
-
-      // Always reset offline-mode flag, even if the sync above timed out or
-      // the user is on a flaky network. They've successfully signed in.
-      await remove(KEYS.OFFLINE_MODE);
-      setIsOfflineMode(false);
-
-      // Persist minimal user info so the UI stays "logged in" even if the
-      // session is later cleared due to an offline refresh failure.
-      if (data?.session?.user) {
-        await setJSON(KEYS.AUTH_USER, {
-          id: data.session.user.id,
-          email: data.session.user.email,
-        });
-      }
-      return { ok: true, data };
+      return await completeLogin(data, priorUserId);
     } finally {
       setRestoring(false);
     }
-  }, []);
+  }, [completeLogin]);
+
+  // Confirms a 6-digit email code: `type` is 'signup' (new account) or
+  // 'recovery' (forgot password). Both mint a session just like a password
+  // login does, so they get exactly the same post-login treatment — before
+  // this existed the OTP screens skipped it, and a password reset on a fresh
+  // phone seeded a second default profile into an account that had one.
+  const verifyOtp = useCallback(async ({ email, token, type }) => {
+    if (!(await isOnline())) return { ok: false, error: OFFLINE_AUTH_MESSAGE, offline: true };
+
+    const priorUserId = (await getJSON(KEYS.AUTH_USER, null))?.id || null;
+    setRestoring(true);
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({ email, token, type });
+      if (error) return { ok: false, error: error.message };
+      return await completeLogin(data, priorUserId);
+    } finally {
+      setRestoring(false);
+    }
+  }, [completeLogin]);
 
   const signOut = useCallback(async () => {
     // Drop AUTH_USER FIRST so the onAuthStateChange listener (which fires
@@ -171,15 +157,11 @@ export const AuthProvider = ({ children }) => {
     await remove(KEYS.AUTH_USER);
     try { await supabase.auth.signOut(); } catch {}
     // Clear local cache so the next login starts fresh from cloud and we
-    // never mix data across accounts. Also drop the OFFLINE_MODE flag so the
-    // post-sign-out state is unambiguous — without this, a stale flag from a
-    // previous session could keep the gate redirecting to /(tabs) and trap
-    // the user on a half-empty dashboard.
+    // never mix data across accounts.
     await clearLocalDataTables();
     await remove(KEYS.LAST_USER_ID);
-    await remove(KEYS.OFFLINE_MODE);
-    setIsOfflineMode(false);
     setSession(null);
+    setSessionExpired(false);
     setUser(null);
   }, []);
 
@@ -189,16 +171,6 @@ export const AuthProvider = ({ children }) => {
     return { ok: true };
   }, []);
 
-  const continueOffline = useCallback(async () => {
-    await setJSON(KEYS.OFFLINE_MODE, true);
-    setIsOfflineMode(true);
-  }, []);
-
-  const exitOfflineMode = useCallback(async () => {
-    await remove(KEYS.OFFLINE_MODE);
-    setIsOfflineMode(false);
-  }, []);
-
   const deleteAllLocalData = useCallback(async () => {
     await clearAllAppData();
   }, []);
@@ -206,7 +178,6 @@ export const AuthProvider = ({ children }) => {
   const value = {
     session,
     user,
-    isOfflineMode,
     bootstrapping,
     restoring,
     // "Logged in" from the user's perspective is governed by the cached
@@ -220,12 +191,13 @@ export const AuthProvider = ({ children }) => {
     // Use this when you specifically need to know if cloud calls are
     // possible (sync UI hints, for example).
     hasActiveSession: !!session,
+    // See state comment: signed-in identity kept, server session lost.
+    sessionExpired,
     signUp,
     signIn,
+    verifyOtp,
     signOut,
     resetPassword,
-    continueOffline,
-    exitOfflineMode,
     deleteAllLocalData,
   };
 

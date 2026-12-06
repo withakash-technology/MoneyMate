@@ -25,8 +25,14 @@ export default function Login() {
     if (!email.includes('@')) return setError('Enter a valid email');
     if (!password) return setError('Enter your password');
     setLoading(true);
-    const r = await signIn(email.trim(), password);
-    setLoading(false);
+    let r;
+    try {
+      r = await signIn(email.trim(), password);
+    } catch (e) {
+      r = { ok: false, error: e?.message };
+    } finally {
+      setLoading(false);
+    }
     if (!r.ok) {
       hError();
       const msg = (r.error || '').toLowerCase();

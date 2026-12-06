@@ -8,6 +8,7 @@ import GradientBackground from '../../components/GradientBackground';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { supabase } from '../../lib/supabase';
+import { OFFLINE_AUTH_MESSAGE, isOnline } from '../../lib/network';
 import { useToast } from '../../components/ui/Toast';
 import { hSuccess, hError } from '../../utils/haptics';
 
@@ -21,6 +22,7 @@ export default function ForgotPassword() {
   const onSubmit = async () => {
     setError(null);
     if (!email.includes('@')) return setError('Enter a valid email');
+    if (!(await isOnline())) return setError(OFFLINE_AUTH_MESSAGE);
     setLoading(true);
     try {
       const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim());

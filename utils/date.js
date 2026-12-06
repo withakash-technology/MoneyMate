@@ -64,12 +64,20 @@ export const greeting = () => {
   return 'Good evening';
 };
 
-export const advanceRecurring = (date, frequency) => {
+// Next occurrence after `date`. `anchorDay` is the day-of-month the series
+// started on (start_date's day). Without it, a series started on the 31st
+// drifts for good after its first short month — Jan 31 -> Feb 28 -> Mar 28
+// — because each step only knows the previous (already clamped) date. With
+// it: Jan 31 -> Feb 28 -> Mar 31.
+export const advanceRecurring = (date, frequency, anchorDay) => {
   const d = safeParse(date);
   if (frequency === 'daily') return addDays(d, 1);
   if (frequency === 'weekly') return addWeeks(d, 1);
-  if (frequency === 'monthly') return addMonths(d, 1);
-  return addMonths(d, 1);
+  const next = addMonths(d, 1);
+  if (anchorDay) {
+    next.setDate(Math.min(anchorDay, endOfMonth(next).getDate()));
+  }
+  return next;
 };
 
 export {

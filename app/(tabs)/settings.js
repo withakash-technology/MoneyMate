@@ -17,7 +17,7 @@ import Chip from '../../components/ui/Chip';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../components/ui/Toast';
-import { fullSync } from '../../lib/syncManager';
+import { fullSync, getQueueSize, getLastSyncError } from '../../lib/syncManager';
 import { supabase } from '../../lib/supabase';
 import { clearLocalDataTables, KEYS, remove } from '../../lib/storage';
 import { CURRENCY_OPTIONS, formatAmount } from '../../utils/currency';
@@ -28,7 +28,7 @@ import UpdateModal from '../../components/UpdateModal';
 
 export default function Settings() {
   const router = useRouter();
-  const { user, isOfflineMode, signOut, exitOfflineMode } = useAuth();
+  const { user, signOut } = useAuth();
   const {
     transactions, categories, recurring, settings, syncStatus,
     updateBudget, updateSettings, deleteRecurring, updateRecurring,
@@ -166,15 +166,27 @@ export default function Settings() {
   const [syncing, setSyncing] = useState(false);
 
   const onForceSync = async () => {
-    if (isOfflineMode || !user) {
-      show('Login to enable sync', { variant: 'info' });
-      return;
-    }
     setSyncing(true);
     try {
-      await fullSync();
-      hSuccess();
-      show('Synced successfully', { variant: 'success' });
+      const { queue, pull } = await fullSync();
+      // fullSync reports problems in its result instead of throwing, so the
+      // old "Synced successfully" toast showed even when nothing had synced.
+      if (queue?.reason === 'no_session') {
+        hError();
+        show('Session expired', { variant: 'error', description: 'Sign in again to sync.' });
+      } else if (queue?.reason === 'offline' || pull?.reason === 'offline') {
+        hError();
+        show("You're offline", { variant: 'warning', description: 'Changes will sync when you reconnect.' });
+      } else if (queue?.remaining > 0 || pull?.error) {
+        hError();
+        show('Sync incomplete', {
+          variant: 'warning',
+          description: getLastSyncError()?.message || pull?.error || `${queue?.remaining} change(s) still pending.`,
+        });
+      } else {
+        hSuccess();
+        show('Synced successfully', { variant: 'success' });
+      }
     } catch {
       hError();
       show('Sync failed', { variant: 'error' });
@@ -183,17 +195,30 @@ export default function Settings() {
     }
   };
 
-  const onLogout = () => {
-    Alert.alert('Logout?', 'You can log in again anytime. Local data stays on this device.', [
+  const doLogout = async () => {
+    await signOut();
+    router.replace('/(auth)/welcome');
+  };
+
+  const onLogout = async () => {
+    // Logging out clears this device's copy. Anything not yet uploaded would
+    // be lost for good, so say so instead of promising "local data stays".
+    const pending = await getQueueSize();
+    if (pending > 0) {
+      Alert.alert(
+        'Unsynced changes',
+        `${pending} change${pending === 1 ? ' hasn\'t' : 's haven\'t'} been uploaded yet. Logging out now will lose ${pending === 1 ? 'it' : 'them'}.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Sync now', onPress: onForceSync },
+          { text: 'Logout anyway', style: 'destructive', onPress: doLogout },
+        ]
+      );
+      return;
+    }
+    Alert.alert('Logout?', 'Your data stays safe in your account. Log in again anytime to restore it.', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: async () => {
-          await signOut();
-          router.replace('/(auth)/welcome');
-        },
-      },
+      { text: 'Logout', style: 'destructive', onPress: doLogout },
     ]);
   };
 
@@ -253,23 +278,6 @@ export default function Settings() {
   };
 
   const openDeleteSheet = () => {
-    if (!user?.email) {
-      // Offline mode — just clear local
-      Alert.alert('Delete local data?', 'You are not signed in. This will wipe everything stored on this device.', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            await clearLocalDataTables();
-            hSuccess();
-            show('All local data cleared', { variant: 'success' });
-            router.replace('/(auth)/welcome');
-          },
-        },
-      ]);
-      return;
-    }
     setDeleteConfirm('');
     setDeleteSheet(true);
   };
@@ -299,11 +307,11 @@ export default function Settings() {
             <View style={[styles.accountCard, SHADOWS.card]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.lg }}>
                 <View style={styles.avatar}>
-                  <Ionicons name={user ? 'person' : 'cloud-offline'} size={20} color={COLORS.white} />
+                  <Ionicons name="person" size={20} color={COLORS.white} />
                 </View>
                 <View style={{ flex: 1, marginLeft: SPACING.md }}>
                   <Text style={[TEXT_STYLES.h3]} numberOfLines={1}>
-                    {settings.name || user?.email || 'Offline mode'}
+                    {settings.name || user?.email}
                   </Text>
                   <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
                     {settings.name && user?.email ? user.email : (syncStatus.lastSync ? `Last synced ${fmt(syncStatus.lastSync, "h:mm a 'on' MMM d")}` : 'Never synced')}
@@ -314,29 +322,14 @@ export default function Settings() {
 
               <Button title={syncing ? 'Syncing…' : 'Force sync now'} variant="outline" onPress={onForceSync} loading={syncing} />
 
-              {user ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.md }}>
-                  <Pressable onPress={() => setPwdSheet(true)} hitSlop={10}>
-                    <Text style={{ color: COLORS.primary, fontFamily: FONT.medium, fontSize: 14 }}>Change password</Text>
-                  </Pressable>
-                  <Pressable onPress={onLogout} hitSlop={10}>
-                    <Text style={{ color: COLORS.danger, fontFamily: FONT.medium, fontSize: 14 }}>Logout</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <Pressable
-                  onPress={async () => {
-                    await exitOfflineMode();
-                    router.replace('/(auth)/welcome');
-                  }}
-                  style={{ marginTop: SPACING.md, alignSelf: 'flex-start' }}
-                  hitSlop={10}
-                >
-                  <Text style={{ color: COLORS.primary, fontFamily: FONT.medium, fontSize: 14 }}>
-                    Create an account →
-                  </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.md }}>
+                <Pressable onPress={() => setPwdSheet(true)} hitSlop={10}>
+                  <Text style={{ color: COLORS.primary, fontFamily: FONT.medium, fontSize: 14 }}>Change password</Text>
                 </Pressable>
-              )}
+                <Pressable onPress={onLogout} hitSlop={10}>
+                  <Text style={{ color: COLORS.danger, fontFamily: FONT.medium, fontSize: 14 }}>Logout</Text>
+                </Pressable>
+              </View>
             </View>
           </Section>
 

@@ -7,12 +7,13 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { KEYS, getJSON, setJSON } from '../lib/storage';
+import { AppState } from 'react-native';
+import { KEYS, getJSON, setJSON, updateJSON } from '../lib/storage';
 import { queueAction, queueActions, subscribeSync, getQueueSize, getLastSync, fullSync, getIsOnline } from '../lib/syncManager';
 import { uuid } from '../utils/uuid';
 import { DEFAULT_CATEGORIES } from '../constants/defaultCategories';
 import { monthRange, isSameDay, format, safeParse } from '../utils/date';
-import { computeDueRecurring } from '../lib/recurring';
+import { computeDueRecurring, nextFutureDue } from '../lib/recurring';
 import { maybeAlertBudget } from '../lib/notifications';
 import { useAuth } from './AuthContext';
 
@@ -48,8 +49,20 @@ const DEFAULT_PROFILE = (userId) => ({
   updated_at: nowISO(),
 });
 
+// Pick which profile is active: the stored choice if it still exists, else
+// the default profile, else the first one.
+const resolveActiveProfileId = (profiles, storedId) => {
+  if (storedId && profiles.find((p) => p.id === storedId)) return storedId;
+  return profiles.find((p) => p.is_default)?.id || profiles[0]?.id || null;
+};
+
+// DataContext design: AsyncStorage is the source of truth and React state is
+// a mirror of it. Every change is an atomic read-modify-write on storage
+// (updateJSON) and then publishes the result to state. Nothing computes
+// "next" from a render-time closure any more, which is what used to let a
+// background sync (or a second quick edit) be overwritten by stale data.
 export const DataProvider = ({ children }) => {
-  const { isAuthenticated, isOfflineMode, user, bootstrapping, restoring } = useAuth();
+  const { isAuthenticated, user, bootstrapping, restoring } = useAuth();
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [recurring, setRecurring] = useState([]);
@@ -58,32 +71,83 @@ export const DataProvider = ({ children }) => {
   const [activeProfileId, setActiveProfileIdState] = useState(null);
   const [hydrated, setHydrated] = useState(false);
   const [syncStatus, setSyncStatus] = useState({ phase: 'idle', queue: 0, online: true, lastSync: null });
-  const initOnceRef = useRef(false);
+  const initOnceRef = useRef(null);
 
-  const persistTx = useCallback(async (next) => {
-    setTransactions(next);
-    await setJSON(KEYS.TRANSACTIONS, next);
-  }, []);
-  const persistCat = useCallback(async (next) => {
-    setCategories(next);
-    await setJSON(KEYS.CATEGORIES, next);
-  }, []);
-  const persistRec = useCallback(async (next) => {
-    setRecurring(next);
-    await setJSON(KEYS.RECURRING, next);
-  }, []);
-  const persistSettings = useCallback(async (next) => {
-    setSettings(next);
-    await setJSON(KEYS.SETTINGS, next);
-  }, []);
-  const persistProfiles = useCallback(async (next) => {
+  // Latest values for callbacks that must not go stale (and so can stay
+  // referentially stable instead of being re-created on every data change).
+  const profilesRef = useRef([]);
+  const activeProfileIdRef = useRef(null);
+  const settingsRef = useRef(DEFAULT_SETTINGS);
+  const canSyncRef = useRef(false);
+  const userIdRef = useRef(null);
+  canSyncRef.current = isAuthenticated;
+  userIdRef.current = user?.id || null;
+
+  const applyProfiles = useCallback((next) => {
+    profilesRef.current = next;
     setProfiles(next);
-    await setJSON(KEYS.PROFILES, next);
   }, []);
-  const persistActiveProfileId = useCallback(async (id) => {
+  const applySettings = useCallback((next) => {
+    settingsRef.current = next;
+    setSettings(next);
+  }, []);
+  const applyActiveProfileId = useCallback((id) => {
+    activeProfileIdRef.current = id;
     setActiveProfileIdState(id);
-    if (id) await setJSON(KEYS.ACTIVE_PROFILE_ID, id);
   }, []);
+
+  // Queue a change for the cloud (only meaningful while signed in).
+  const enqueue = useCallback((type, table, data) => {
+    if (canSyncRef.current) queueAction(type, table, data);
+  }, []);
+
+  const mutateTransactions = useCallback(async (updater) => {
+    const next = await updateJSON(KEYS.TRANSACTIONS, [], updater);
+    setTransactions(next);
+    return next;
+  }, []);
+  const mutateCategories = useCallback(async (updater) => {
+    const next = await updateJSON(KEYS.CATEGORIES, [], updater);
+    setCategories(next);
+    return next;
+  }, []);
+  const mutateRecurring = useCallback(async (updater) => {
+    const next = await updateJSON(KEYS.RECURRING, [], updater);
+    setRecurring(next);
+    return next;
+  }, []);
+  const mutateProfiles = useCallback(async (updater) => {
+    const next = await updateJSON(KEYS.PROFILES, [], updater);
+    applyProfiles(next);
+    return next;
+  }, [applyProfiles]);
+
+  const persistActiveProfileId = useCallback(async (id) => {
+    applyActiveProfileId(id);
+    if (id) await setJSON(KEYS.ACTIVE_PROFILE_ID, id);
+  }, [applyActiveProfileId]);
+
+  // Re-read everything from storage into state (after a background pull, a
+  // manual refresh). Never seeds or uploads — that's hydration's job.
+  const reloadFromStorage = useCallback(async () => {
+    const [tx, cat, rec, set, profs, activeStored] = await Promise.all([
+      getJSON(KEYS.TRANSACTIONS, []),
+      getJSON(KEYS.CATEGORIES, []),
+      getJSON(KEYS.RECURRING, []),
+      getJSON(KEYS.SETTINGS, null),
+      getJSON(KEYS.PROFILES, []),
+      getJSON(KEYS.ACTIVE_PROFILE_ID, null),
+    ]);
+    const profileList = profs || [];
+    const activeId = resolveActiveProfileId(profileList, activeStored);
+    setTransactions(tx || []);
+    setCategories(cat || []);
+    setRecurring(rec || []);
+    if (set) applySettings(set);
+    applyProfiles(profileList);
+    applyActiveProfileId(activeId);
+    if (activeId && activeId !== activeStored) await setJSON(KEYS.ACTIVE_PROFILE_ID, activeId);
+  }, [applyProfiles, applySettings, applyActiveProfileId]);
 
   // Single hydrate-and-sync effect: read local data, seed defaults if empty,
   // then push to cloud. Waits for `restoring` so we never read AsyncStorage
@@ -92,7 +156,21 @@ export const DataProvider = ({ children }) => {
     if (bootstrapping || restoring) return;
     let mounted = true;
     (async () => {
-      let [tx, cat, rec, set, qs, ls, online, pushedMap, profilesLocal, activeIdLocal] = await Promise.all([
+      const hasOwner = !!user?.id;
+
+      // Seed default category set with stable UUIDs (these match cloud globals
+      // and are read-only). Only when an owner exists.
+      if (hasOwner) {
+        await updateJSON(KEYS.CATEGORIES, [], (cur) =>
+          cur.length > 0
+            ? cur
+            : DEFAULT_CATEGORIES.map((c) => ({ ...c, created_at: nowISO(), updated_at: nowISO() }))
+        );
+        // Seed default profile if none yet.
+        await updateJSON(KEYS.PROFILES, [], (cur) => (cur.length > 0 ? cur : [DEFAULT_PROFILE(user.id)]));
+      }
+
+      const [tx, cat, rec, set, qs, ls, online, pushedMap, profs, activeStored] = await Promise.all([
         getJSON(KEYS.TRANSACTIONS, []),
         getJSON(KEYS.CATEGORIES, []),
         getJSON(KEYS.RECURRING, []),
@@ -104,43 +182,17 @@ export const DataProvider = ({ children }) => {
         getJSON(KEYS.PROFILES, []),
         getJSON(KEYS.ACTIVE_PROFILE_ID, null),
       ]);
-
-      const hasOwner = !!user?.id || isOfflineMode;
-
-      // Seed default category set with stable UUIDs (these match cloud globals
-      // and are read-only). Only when an owner exists.
-      let cats = cat || [];
-      if (hasOwner && (!cats || cats.length === 0)) {
-        cats = DEFAULT_CATEGORIES.map((c) => ({
-          ...c,
-          created_at: nowISO(),
-          updated_at: nowISO(),
-        }));
-        await setJSON(KEYS.CATEGORIES, cats);
-      }
-
-      // Seed default profile if owner exists and none yet.
-      let profs = profilesLocal || [];
-      if (hasOwner && profs.length === 0) {
-        const def = DEFAULT_PROFILE(user?.id);
-        profs = [def];
-        await setJSON(KEYS.PROFILES, profs);
-      }
-
-      // Pick an active profile: stored choice if still valid, else default, else first.
-      let activeId = activeIdLocal;
-      if (!activeId || !profs.find((p) => p.id === activeId)) {
-        activeId = profs.find((p) => p.is_default)?.id || profs[0]?.id || null;
-      }
-      if (activeId) await setJSON(KEYS.ACTIVE_PROFILE_ID, activeId);
+      const profileList = profs || [];
+      const activeId = resolveActiveProfileId(profileList, activeStored);
+      if (activeId && activeId !== activeStored) await setJSON(KEYS.ACTIVE_PROFILE_ID, activeId);
 
       if (!mounted) return;
       setTransactions(tx || []);
-      setCategories(cats);
+      setCategories(cat || []);
       setRecurring(rec || []);
-      setSettings(set || DEFAULT_SETTINGS);
-      setProfiles(profs);
-      setActiveProfileIdState(activeId);
+      applySettings(set || DEFAULT_SETTINGS);
+      applyProfiles(profileList);
+      applyActiveProfileId(activeId);
       setSyncStatus((s) => ({ ...s, queue: qs, lastSync: ls, online }));
       setHydrated(true);
 
@@ -154,12 +206,12 @@ export const DataProvider = ({ children }) => {
       // gates the whole block — subsequent changes ride out through
       // individual queueAction calls in addTransaction/updateCategory/etc.
       // which is the correct dirty-tracking model.
-      if (user?.id && !isOfflineMode && !pushedMap[user.id]) {
+      if (user?.id && !(pushedMap || {})[user.id]) {
         const actions = [];
         // Profiles must sync first (FK dependency).
-        for (const p of profs) actions.push({ type: 'upsert', table: 'profiles', data: p });
+        for (const p of profileList) actions.push({ type: 'upsert', table: 'profiles', data: p });
         // Skip is_default cats — they're shared globals (user_id NULL) in cloud.
-        for (const c of cats) {
+        for (const c of cat || []) {
           if (c.is_default) continue;
           actions.push({ type: 'upsert', table: 'categories', data: c });
         }
@@ -167,15 +219,14 @@ export const DataProvider = ({ children }) => {
         if (set) actions.push({ type: 'upsert', table: 'user_settings', data: set });
         for (const t of tx || []) actions.push({ type: 'upsert', table: 'transactions', data: t });
         await queueActions(actions);
-        pushedMap[user.id] = true;
-        await setJSON(KEYS.CLOUD_PUSHED, pushedMap || {});
+        await updateJSON(KEYS.CLOUD_PUSHED, {}, (cur) => ({ ...cur, [user.id]: true }));
       }
     })();
     return () => { mounted = false; };
-  }, [user?.id, isOfflineMode, bootstrapping, restoring]);
+  }, [user?.id, bootstrapping, restoring, applyProfiles, applySettings, applyActiveProfileId]);
 
   useEffect(() => {
-    const unsub = subscribeSync(async (event) => {
+    const unsub = subscribeSync(async (event, payload) => {
       const queue = await getQueueSize();
       const lastSync = await getLastSync();
       const online = await getIsOnline();
@@ -184,17 +235,14 @@ export const DataProvider = ({ children }) => {
       if (event === 'pull_start') phase = 'syncing';
       if (event === 'done' || event === 'pull_done') phase = 'idle';
       setSyncStatus({ phase, queue, lastSync, online });
+      // A background pull merged new cloud rows into storage — show them
+      // without waiting for the user to pull-to-refresh.
+      if (event === 'pull_done' && payload?.changed) {
+        reloadFromStorage().catch(() => {});
+      }
     });
     return () => unsub();
-  }, []);
-
-  // Process recurring once after hydration (and on auth/user change)
-  useEffect(() => {
-    if (!hydrated) return;
-    if (initOnceRef.current) return;
-    initOnceRef.current = true;
-    processRecurringDue().catch(() => {});
-  }, [hydrated]);
+  }, [reloadFromStorage]);
 
   // ---------- Transactions ----------
   const addTransaction = useCallback(
@@ -210,28 +258,26 @@ export const DataProvider = ({ children }) => {
         title: input.title || '',
         note: input.note || null,
         category_id: input.category_id || null,
-        profile_id: input.profile_id || activeProfileId || null,
+        profile_id: input.profile_id || activeProfileIdRef.current || null,
         recurring_id: input.recurring_id || null,
         created_at: input.created_at || input.date || nowISO(),
         updated_at: nowISO(),
       };
-      const next = [item, ...transactions];
-      await persistTx(next);
-      if (isAuthenticated && !isOfflineMode) {
-        queueAction('insert', 'transactions', item);
-      }
+      const next = await mutateTransactions((cur) => [item, ...cur]);
+      enqueue('insert', 'transactions', item);
       // Budget alert (uses ACTIVE profile's budget)
       try {
-        const activeProfile = profiles.find((p) => p.id === activeProfileId);
+        const activeId = activeProfileIdRef.current;
+        const activeProfile = profilesRef.current.find((p) => p.id === activeId);
         const { start, end } = monthRange(new Date());
         const monthExpense = next
           .filter((t) =>
             t.type === 'expense' &&
-            (!t.profile_id || t.profile_id === activeProfileId) &&
+            (!t.profile_id || t.profile_id === activeId) &&
             safeParse(t.created_at || t.date) >= start && safeParse(t.created_at || t.date) <= end
           )
           .reduce((s, t) => s + Number(t.amount), 0);
-        if (settings.notifications_enabled !== false && activeProfile) {
+        if (settingsRef.current.notifications_enabled !== false && activeProfile) {
           maybeAlertBudget({
             monthExpense,
             budget: activeProfile.monthly_budget,
@@ -241,33 +287,31 @@ export const DataProvider = ({ children }) => {
       } catch {}
       return item;
     },
-    [transactions, isAuthenticated, isOfflineMode, persistTx, settings, profiles, activeProfileId]
+    [mutateTransactions, enqueue]
   );
 
   const updateTransaction = useCallback(
     async (id, patch) => {
-      const next = transactions.map((t) =>
-        t.id === id ? { ...t, ...patch, amount: patch.amount !== undefined ? Number(patch.amount) : t.amount, updated_at: nowISO() } : t
+      let updated;
+      await mutateTransactions((cur) =>
+        cur.map((t) => {
+          if (t.id !== id) return t;
+          updated = { ...t, ...patch, amount: patch.amount !== undefined ? Number(patch.amount) : t.amount, updated_at: nowISO() };
+          return updated;
+        })
       );
-      await persistTx(next);
-      const updated = next.find((t) => t.id === id);
-      if (isAuthenticated && !isOfflineMode && updated) {
-        queueAction('update', 'transactions', updated);
-      }
+      if (updated) enqueue('update', 'transactions', updated);
       return updated;
     },
-    [transactions, isAuthenticated, isOfflineMode, persistTx]
+    [mutateTransactions, enqueue]
   );
 
   const deleteTransaction = useCallback(
     async (id) => {
-      const next = transactions.filter((t) => t.id !== id);
-      await persistTx(next);
-      if (isAuthenticated && !isOfflineMode) {
-        queueAction('delete', 'transactions', { id });
-      }
+      await mutateTransactions((cur) => cur.filter((t) => t.id !== id));
+      enqueue('delete', 'transactions', { id });
     },
-    [transactions, isAuthenticated, isOfflineMode, persistTx]
+    [mutateTransactions, enqueue]
   );
 
   // ---------- Categories ----------
@@ -280,48 +324,51 @@ export const DataProvider = ({ children }) => {
         color: input.color || '#7F5AF0',
         type: input.type || 'expense',
         is_default: false,
-        profile_id: input.profile_id || activeProfileId || null,
+        profile_id: input.profile_id || activeProfileIdRef.current || null,
         created_at: nowISO(),
         updated_at: nowISO(),
       };
-      const next = [item, ...categories];
-      await persistCat(next);
-      if (isAuthenticated && !isOfflineMode) {
-        queueAction('insert', 'categories', item);
-      }
+      await mutateCategories((cur) => [item, ...cur]);
+      enqueue('insert', 'categories', item);
       return item;
     },
-    [categories, isAuthenticated, isOfflineMode, persistCat, activeProfileId]
+    [mutateCategories, enqueue]
   );
 
   const updateCategory = useCallback(
     async (id, patch) => {
-      const target = categories.find((c) => c.id === id);
-      // Defaults are shared globals — never modify, never push to cloud.
-      if (target?.is_default) return target;
-      const next = categories.map((c) => (c.id === id ? { ...c, ...patch, updated_at: nowISO() } : c));
-      await persistCat(next);
-      const u = next.find((c) => c.id === id);
-      if (isAuthenticated && !isOfflineMode && u) {
-        queueAction('update', 'categories', u);
-      }
-      return u;
+      let result;
+      await mutateCategories((cur) =>
+        cur.map((c) => {
+          if (c.id !== id) return c;
+          // Defaults are shared globals — never modify, never push to cloud.
+          if (c.is_default) {
+            result = c;
+            return c;
+          }
+          result = { ...c, ...patch, updated_at: nowISO() };
+          return result;
+        })
+      );
+      if (result && !result.is_default) enqueue('update', 'categories', result);
+      return result;
     },
-    [categories, isAuthenticated, isOfflineMode, persistCat]
+    [mutateCategories, enqueue]
   );
 
   const deleteCategory = useCallback(
     async (id) => {
-      const target = categories.find((c) => c.id === id);
-      // Defaults are shared globals — cannot be deleted by an end user.
-      if (target?.is_default) return;
-      const next = categories.filter((c) => c.id !== id);
-      await persistCat(next);
-      if (isAuthenticated && !isOfflineMode) {
-        queueAction('delete', 'categories', { id });
-      }
+      let removed = false;
+      await mutateCategories((cur) => {
+        const target = cur.find((c) => c.id === id);
+        // Defaults are shared globals — cannot be deleted by an end user.
+        if (!target || target.is_default) return cur;
+        removed = true;
+        return cur.filter((c) => c.id !== id);
+      });
+      if (removed) enqueue('delete', 'categories', { id });
     },
-    [categories, isAuthenticated, isOfflineMode, persistCat]
+    [mutateCategories, enqueue]
   );
 
   // ---------- Recurring ----------
@@ -334,7 +381,7 @@ export const DataProvider = ({ children }) => {
         title: input.title || '',
         note: input.note || null,
         category_id: input.category_id || null,
-        profile_id: input.profile_id || activeProfileId || null,
+        profile_id: input.profile_id || activeProfileIdRef.current || null,
         frequency: input.frequency || 'monthly',
         start_date: input.start_date || nowISO(),
         next_due_date: input.next_due_date || input.start_date || nowISO(),
@@ -343,51 +390,54 @@ export const DataProvider = ({ children }) => {
         created_at: nowISO(),
         updated_at: nowISO(),
       };
-      const next = [item, ...recurring];
-      await persistRec(next);
-      if (isAuthenticated && !isOfflineMode) {
-        queueAction('insert', 'recurring_transactions', item);
-      }
+      await mutateRecurring((cur) => [item, ...cur]);
+      enqueue('insert', 'recurring_transactions', item);
       return item;
     },
-    [recurring, isAuthenticated, isOfflineMode, persistRec, activeProfileId]
+    [mutateRecurring, enqueue]
   );
 
   const updateRecurring = useCallback(
     async (id, patch) => {
-      const next = recurring.map((r) => (r.id === id ? { ...r, ...patch, updated_at: nowISO() } : r));
-      await persistRec(next);
-      const u = next.find((r) => r.id === id);
-      if (isAuthenticated && !isOfflineMode && u) {
-        queueAction('update', 'recurring_transactions', u);
-      }
-      return u;
+      let updated;
+      await mutateRecurring((cur) =>
+        cur.map((r) => {
+          if (r.id !== id) return r;
+          updated = { ...r, ...patch, updated_at: nowISO() };
+          // Switching a paused rule back on: don't back-fill the pause.
+          if (patch.is_active === true && !r.is_active) {
+            updated.next_due_date = nextFutureDue(updated).toISOString();
+          }
+          return updated;
+        })
+      );
+      if (updated) enqueue('update', 'recurring_transactions', updated);
+      return updated;
     },
-    [recurring, isAuthenticated, isOfflineMode, persistRec]
+    [mutateRecurring, enqueue]
   );
 
   const deleteRecurring = useCallback(
     async (id) => {
-      const next = recurring.filter((r) => r.id !== id);
-      await persistRec(next);
-      if (isAuthenticated && !isOfflineMode) {
-        queueAction('delete', 'recurring_transactions', { id });
-      }
+      await mutateRecurring((cur) => cur.filter((r) => r.id !== id));
+      enqueue('delete', 'recurring_transactions', { id });
     },
-    [recurring, isAuthenticated, isOfflineMode, persistRec]
+    [mutateRecurring, enqueue]
   );
 
   // ---------- Settings ----------
   const updateSettings = useCallback(
     async (patch) => {
-      const next = { ...settings, ...patch, updated_at: nowISO() };
-      await persistSettings(next);
-      if (isAuthenticated && !isOfflineMode) {
-        queueAction('upsert', 'user_settings', next);
-      }
+      const next = await updateJSON(KEYS.SETTINGS, null, (cur) => ({
+        ...(cur || DEFAULT_SETTINGS),
+        ...patch,
+        updated_at: nowISO(),
+      }));
+      applySettings(next);
+      enqueue('upsert', 'user_settings', next);
       return next;
     },
-    [settings, isAuthenticated, isOfflineMode, persistSettings]
+    [applySettings, enqueue]
   );
 
   // ---------- Profiles ----------
@@ -395,89 +445,88 @@ export const DataProvider = ({ children }) => {
     async (input) => {
       const item = {
         id: uuid(),
-        user_id: user?.id || null,
+        user_id: userIdRef.current,
         name: input.name?.trim() || 'Untitled',
         icon: input.icon || 'person-circle-outline',
         color: input.color || '#7F5AF0',
         monthly_budget: Number(input.monthly_budget) || 0,
         alert_threshold: Number(input.alert_threshold) || 80,
         is_default: false,
+        // Without this the mode picked in the editor was silently dropped
+        // and every new profile came out as 'salary'.
+        mode: input.mode === 'expense_only' ? 'expense_only' : 'salary',
         created_at: nowISO(),
         updated_at: nowISO(),
       };
-      const next = [...profiles, item];
-      await persistProfiles(next);
-      if (isAuthenticated && !isOfflineMode) {
-        queueAction('insert', 'profiles', item);
-      }
+      await mutateProfiles((cur) => [...cur, item]);
+      enqueue('insert', 'profiles', item);
       return item;
     },
-    [profiles, isAuthenticated, isOfflineMode, persistProfiles, user?.id]
+    [mutateProfiles, enqueue]
   );
 
   const updateProfile = useCallback(
     async (id, patch) => {
-      const next = profiles.map((p) => (p.id === id ? { ...p, ...patch, updated_at: nowISO() } : p));
-      await persistProfiles(next);
-      const u = next.find((p) => p.id === id);
-      if (isAuthenticated && !isOfflineMode && u) {
-        queueAction('update', 'profiles', u);
-      }
-      return u;
+      let updated;
+      await mutateProfiles((cur) =>
+        cur.map((p) => {
+          if (p.id !== id) return p;
+          updated = { ...p, ...patch, updated_at: nowISO() };
+          return updated;
+        })
+      );
+      if (updated) enqueue('update', 'profiles', updated);
+      return updated;
     },
-    [profiles, isAuthenticated, isOfflineMode, persistProfiles]
+    [mutateProfiles, enqueue]
   );
 
   const deleteProfile = useCallback(
     async (id) => {
+      const current = profilesRef.current;
       // Don't allow deleting the last profile or the default one.
-      if (profiles.length <= 1) return false;
-      const target = profiles.find((p) => p.id === id);
+      if (current.length <= 1) return false;
+      const target = current.find((p) => p.id === id);
       if (!target || target.is_default) return false;
 
-      const next = profiles.filter((p) => p.id !== id);
       // Cascade-delete this profile's local data so it doesn't linger.
-      const nextTx = transactions.filter((t) => t.profile_id !== id);
-      const nextCat = categories.filter((c) => c.profile_id !== id);
-      const nextRec = recurring.filter((r) => r.profile_id !== id);
-      await Promise.all([
-        persistProfiles(next),
-        persistTx(nextTx),
-        persistCat(nextCat),
-        persistRec(nextRec),
-      ]);
-      if (isAuthenticated && !isOfflineMode) {
-        // Cloud cascade is handled server-side via ON DELETE CASCADE on profile_id FKs.
-        queueAction('delete', 'profiles', { id });
-      }
+      await mutateTransactions((cur) => cur.filter((t) => t.profile_id !== id));
+      await mutateCategories((cur) => cur.filter((c) => c.profile_id !== id));
+      await mutateRecurring((cur) => cur.filter((r) => r.profile_id !== id));
+      const next = await mutateProfiles((cur) => cur.filter((p) => p.id !== id));
+      // Cloud cascade is handled server-side via ON DELETE CASCADE on profile_id FKs.
+      enqueue('delete', 'profiles', { id });
       // If the active profile was just deleted, switch to default.
-      if (activeProfileId === id) {
-        const fallback = next.find((p) => p.is_default)?.id || next[0]?.id;
-        await persistActiveProfileId(fallback);
+      if (activeProfileIdRef.current === id) {
+        await persistActiveProfileId(next.find((p) => p.is_default)?.id || next[0]?.id || null);
       }
       return true;
     },
-    [profiles, transactions, categories, recurring, activeProfileId, isAuthenticated, isOfflineMode, persistProfiles, persistTx, persistCat, persistRec, persistActiveProfileId]
+    [mutateTransactions, mutateCategories, mutateRecurring, mutateProfiles, enqueue, persistActiveProfileId]
   );
 
   const switchProfile = useCallback(
     async (id) => {
-      if (!profiles.find((p) => p.id === id)) return;
+      // Reads the ref, not render-time state: right after addProfile() the
+      // new profile is in the ref but this closure's `profiles` is stale, so
+      // "create then switch to it" used to silently do nothing.
+      if (!profilesRef.current.find((p) => p.id === id)) return;
       await persistActiveProfileId(id);
     },
-    [profiles, persistActiveProfileId]
+    [persistActiveProfileId]
   );
 
   // Backwards-compat: updateBudget now writes to the active profile's budget.
   const updateBudget = useCallback(
     async (monthlyLimit, alertThreshold) => {
-      if (!activeProfileId) return null;
+      const activeId = activeProfileIdRef.current;
+      if (!activeId) return null;
       const patch = {};
       if (monthlyLimit !== undefined) patch.monthly_budget = Number(monthlyLimit) || 0;
       if (alertThreshold !== undefined) patch.alert_threshold = Number(alertThreshold) || 80;
-      return updateProfile(activeProfileId, patch);
+      return updateProfile(activeId, patch);
     },
-    [activeProfileId, updateProfile]
+    [updateProfile]
   );
 
   // ---------- Recurring processor ----------
@@ -488,27 +537,39 @@ export const DataProvider = ({ children }) => {
       const last = safeParse(lastRun);
       if (isSameDay(last, today)) return { added: 0 };
     }
-    const { created, updated } = computeDueRecurring(recurring, today);
+    const recurringList = (await getJSON(KEYS.RECURRING, [])) || [];
+    const { created, updated } = computeDueRecurring(recurringList, today);
     if (created.length === 0 && updated.length === 0) {
       await setJSON(KEYS.RECURRING_LAST_RUN, today.toISOString());
       return { added: 0 };
     }
-    const nextTx = [...created, ...transactions];
-    await persistTx(nextTx);
+    await mutateTransactions((cur) => [...created, ...cur]);
     if (updated.length) {
       const map = new Map(updated.map((u) => [u.id, u]));
-      const nextRec = recurring.map((r) => (map.has(r.id) ? map.get(r.id) : r));
-      await persistRec(nextRec);
-      if (isAuthenticated && !isOfflineMode) {
-        for (const r of updated) queueAction('update', 'recurring_transactions', r);
-      }
+      await mutateRecurring((cur) => cur.map((r) => (map.has(r.id) ? map.get(r.id) : r)));
+      for (const r of updated) enqueue('update', 'recurring_transactions', r);
     }
-    if (isAuthenticated && !isOfflineMode) {
-      for (const t of created) queueAction('insert', 'transactions', t);
-    }
+    for (const t of created) enqueue('insert', 'transactions', t);
     await setJSON(KEYS.RECURRING_LAST_RUN, today.toISOString());
     return { added: created.length };
-  }, [recurring, transactions, isAuthenticated, isOfflineMode, persistTx, persistRec]);
+  }, [mutateTransactions, mutateRecurring, enqueue]);
+
+  // Process recurring once per signed-in user after hydration — keyed by user
+  // so logging into another account in the same session isn't skipped — and
+  // again whenever the app returns to the foreground (a phone left open past
+  // midnight would otherwise wait until the next cold start). The same-day
+  // guard inside processRecurringDue makes the extra calls cheap.
+  useEffect(() => {
+    if (!hydrated || !user?.id) return;
+    if (initOnceRef.current !== user.id) {
+      initOnceRef.current = user.id;
+      processRecurringDue().catch(() => {});
+    }
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') processRecurringDue().catch(() => {});
+    });
+    return () => sub.remove();
+  }, [hydrated, user?.id, processRecurringDue]);
 
   // ---------- Profile-scoped views ----------
   // The whole app should "see" only the active profile's data. CRUD methods
@@ -599,32 +660,8 @@ export const DataProvider = ({ children }) => {
 
   const refresh = useCallback(async () => {
     await fullSync();
-    const [tx, cat, rec, set] = await Promise.all([
-      getJSON(KEYS.TRANSACTIONS, []),
-      getJSON(KEYS.CATEGORIES, []),
-      getJSON(KEYS.RECURRING, []),
-      getJSON(KEYS.SETTINGS, null),
-    ]);
-    setTransactions(tx || []);
-    setCategories(cat || []);
-    setRecurring(rec || []);
-    if (set) setSettings(set);
-  }, []);
-
-  const getCategoryById = useCallback(
-    (id) => categories.find((c) => c.id === id) || null,
-    [categories]
-  );
-
-  const replaceAllData = useCallback(
-    async ({ transactions: tx, categories: cat, recurring: rec, settings: set }) => {
-      if (Array.isArray(tx)) await persistTx(tx);
-      if (Array.isArray(cat)) await persistCat(cat);
-      if (Array.isArray(rec)) await persistRec(rec);
-      if (set) await persistSettings(set);
-    },
-    [persistTx, persistCat, persistRec, persistSettings]
-  );
+    await reloadFromStorage();
+  }, [reloadFromStorage]);
 
   const value = useMemo(
     () => ({
@@ -666,9 +703,7 @@ export const DataProvider = ({ children }) => {
       processRecurringDue,
       getMonthlyStats,
       getMultiMonthStats,
-      getCategoryById,
       refresh,
-      replaceAllData,
     }),
     [
       hydrated,
@@ -698,9 +733,7 @@ export const DataProvider = ({ children }) => {
       processRecurringDue,
       getMonthlyStats,
       getMultiMonthStats,
-      getCategoryById,
       refresh,
-      replaceAllData,
     ]
   );
 

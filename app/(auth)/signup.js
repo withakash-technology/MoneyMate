@@ -44,8 +44,14 @@ export default function SignUp() {
     if (password.length < 8) return setError('Password must be at least 8 characters');
     if (password !== password2) return setError('Passwords do not match');
     setLoading(true);
-    const r = await signUp(email.trim(), password);
-    setLoading(false);
+    let r;
+    try {
+      r = await signUp(email.trim(), password);
+    } catch (e) {
+      r = { ok: false, error: e?.message };
+    } finally {
+      setLoading(false);
+    }
     if (!r.ok) {
       hError();
       setError(r.error || 'Sign up failed');

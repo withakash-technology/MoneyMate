@@ -11,7 +11,7 @@ import { COLORS } from '../constants/theme';
 const BOOT_FALLBACK_MS = 6000;
 
 export default function AuthGate() {
-  const { bootstrapping, isAuthenticated, isOfflineMode } = useAuth();
+  const { bootstrapping, isAuthenticated } = useAuth();
   const [forceProceed, setForceProceed] = useState(false);
 
   useEffect(() => {
@@ -28,7 +28,8 @@ export default function AuthGate() {
     );
   }
 
-  if (isAuthenticated || isOfflineMode) {
+  // Login is mandatory — no account, no app.
+  if (isAuthenticated) {
     return <Redirect href="/(tabs)" />;
   }
   return <Redirect href="/(auth)/welcome" />;

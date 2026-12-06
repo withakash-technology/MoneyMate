@@ -7,12 +7,45 @@ import * as SystemUI from 'expo-system-ui';
 import { useFonts } from 'expo-font';
 
 import { COLORS } from '../constants/theme';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import { DataProvider } from '../context/DataContext';
 import { ToastProvider } from '../components/ui/Toast';
 import { ensureFirstLaunchPermission } from '../lib/notifications';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Lives inside AuthProvider so it can read the login state. Login is
+// mandatory: every screen except the auth flow sits behind Stack.Protected,
+// which also blocks deep links (moneymate://...) from skipping the gate —
+// an unauthenticated visit falls back to `index`, which routes to Welcome.
+function RootStack() {
+  const { isAuthenticated } = useAuth();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: COLORS.bg },
+        animation: 'fade',
+      }}
+    >
+      <Stack.Screen name="index" />
+      <Stack.Screen name="(auth)" />
+      <Stack.Protected guard={isAuthenticated}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="add-transaction"
+          options={{
+            presentation: 'modal',
+            animation: 'slide_from_bottom',
+            animationDuration: 280,
+            gestureEnabled: true,
+          }}
+        />
+        <Stack.Screen name="transaction/[id]" options={{ animation: 'slide_from_right' }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   // Load only the 4 weights we use (instead of all 18 from @expo-google-fonts/inter).
@@ -62,27 +95,7 @@ export default function RootLayout() {
         <AuthProvider>
           <DataProvider>
             <ToastProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: COLORS.bg },
-                  animation: 'fade',
-                }}
-              >
-                <Stack.Screen name="index" />
-                <Stack.Screen name="(auth)" />
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen
-                  name="add-transaction"
-                  options={{
-                    presentation: 'modal',
-                    animation: 'slide_from_bottom',
-                    animationDuration: 280,
-                    gestureEnabled: true,
-                  }}
-                />
-                <Stack.Screen name="transaction/[id]" options={{ animation: 'slide_from_right' }} />
-              </Stack>
+              <RootStack />
             </ToastProvider>
           </DataProvider>
         </AuthProvider>

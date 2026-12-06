@@ -25,7 +25,7 @@ import Input from '../components/ui/Input';
 import { useData } from '../context/DataContext';
 import { useToast } from '../components/ui/Toast';
 import { hSuccess, hError, hSelection } from '../utils/haptics';
-import { fmtRelative } from '../utils/date';
+import { fmtRelative, advanceRecurring } from '../utils/date';
 import { getCurrencySymbol } from '../utils/currency';
 
 export default function AddTransaction() {
@@ -107,7 +107,7 @@ export default function AddTransaction() {
             category_id: categoryId,
             frequency,
             start_date: date.toISOString(),
-            next_due_date: nextRecurringFrom(date, frequency).toISOString(),
+            next_due_date: advanceRecurring(date, frequency, date.getDate()).toISOString(),
             is_active: true,
           });
         }
@@ -287,14 +287,6 @@ const mergeDateKeepTime = (picked, previous) => {
   const src = previous instanceof Date ? previous : new Date();
   merged.setHours(src.getHours(), src.getMinutes(), src.getSeconds(), src.getMilliseconds());
   return merged;
-};
-
-const nextRecurringFrom = (start, frequency) => {
-  const d = new Date(start);
-  if (frequency === 'daily') d.setDate(d.getDate() + 1);
-  else if (frequency === 'weekly') d.setDate(d.getDate() + 7);
-  else d.setMonth(d.getMonth() + 1);
-  return d;
 };
 
 const styles = StyleSheet.create({

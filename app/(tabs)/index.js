@@ -8,6 +8,7 @@ import GradientBackground from '../../components/GradientBackground';
 import HeroBalanceCard from '../../components/HeroBalanceCard';
 import BudgetProgressBar from '../../components/BudgetProgressBar';
 import SyncIndicator from '../../components/SyncIndicator';
+import SessionBanner from '../../components/SessionBanner';
 import TransactionRow from '../../components/transactions/TransactionRow';
 import EmptyState from '../../components/ui/EmptyState';
 import ProfileSwitcherSheet from '../../components/profiles/ProfileSwitcherSheet';
@@ -17,7 +18,7 @@ import { greeting } from '../../utils/date';
 
 export default function Dashboard() {
   const router = useRouter();
-  const { user, isOfflineMode } = useAuth();
+  const { user } = useAuth();
   const { transactions, categories, settings, getMonthlyStats, refresh, syncStatus, hydrated, profiles, activeProfile } = useData();
   const [refreshing, setRefreshing] = useState(false);
   const [profileSwitcher, setProfileSwitcher] = useState(false);
@@ -30,7 +31,7 @@ export default function Dashboard() {
   }, [transactions]);
 
   const profileName = settings.name?.trim();
-  const userName = profileName || user?.email?.split('@')?.[0] || (isOfflineMode ? 'Offline' : 'You');
+  const userName = profileName || user?.email?.split('@')?.[0] || 'You';
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -64,6 +65,8 @@ export default function Dashboard() {
             </View>
             <SyncIndicator />
           </View>
+
+          <SessionBanner />
 
           {/* Active profile chip — tap to quick-switch between profiles */}
           {profiles && profiles.length > 0 && activeProfile ? (

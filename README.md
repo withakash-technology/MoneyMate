@@ -58,4 +58,6 @@ RLS policies and the auto-default-categories trigger run server-side.
 
 ## Offline behavior
 
+An account is required: sign up or log in once (needs internet). After that the app works fully offline.
+
 Every write hits AsyncStorage first, then enqueues a sync action. Reads come from local cache. When network returns, the queue drains automatically. App-foreground & 5-minute interval also trigger `fullSync`.

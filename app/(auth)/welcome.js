@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,12 +7,10 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { COLORS, GRADIENTS, RADIUS, SHADOWS, SPACING, TEXT_STYLES, FONT } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import Button from '../../components/ui/Button';
-import { useAuth } from '../../context/AuthContext';
-import { hLight } from '../../utils/haptics';
 
+// Account is mandatory: the only ways in are Sign Up and Login.
 export default function Welcome() {
   const router = useRouter();
-  const { continueOffline } = useAuth();
 
   return (
     <GradientBackground>
@@ -52,19 +50,6 @@ export default function Welcome() {
               onPress={() => router.push('/(auth)/login')}
             />
           </Animated.View>
-
-          <Animated.View entering={FadeInDown.duration(500).delay(500)} style={{ marginTop: SPACING.xl }}>
-            <Pressable
-              onPress={async () => {
-                hLight();
-                await continueOffline();
-                router.replace('/(tabs)');
-              }}
-              hitSlop={10}
-            >
-              <Text style={styles.offline}>Continue without account →</Text>
-            </Pressable>
-          </Animated.View>
         </View>
       </SafeAreaView>
     </GradientBackground>
@@ -103,10 +88,5 @@ const styles = StyleSheet.create({
     fontFamily: FONT.regular,
     fontSize: 16,
     textAlign: 'center',
-  },
-  offline: {
-    color: COLORS.textSecondary,
-    fontFamily: FONT.medium,
-    fontSize: 14,
   },
 });

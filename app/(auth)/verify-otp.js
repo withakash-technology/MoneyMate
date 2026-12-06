@@ -8,6 +8,8 @@ import GradientBackground from '../../components/GradientBackground';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
+import { OFFLINE_AUTH_MESSAGE, isOnline } from '../../lib/network';
 import { useToast } from '../../components/ui/Toast';
 import { hSuccess, hError } from '../../utils/haptics';
 
@@ -15,6 +17,7 @@ export default function VerifyOtp() {
   const router = useRouter();
   const { email } = useLocalSearchParams();
   const { show } = useToast();
+  const { verifyOtp } = useAuth();
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -25,12 +28,11 @@ export default function VerifyOtp() {
     if (otp.length < 6) return setError('Enter the verification code from your email');
     setLoading(true);
     try {
-      const { error: err } = await supabase.auth.verifyOtp({
-        email,
-        token: otp.trim(),
-        type: 'recovery',
-      });
-      if (err) throw err;
+      // Goes through AuthContext: the recovery code signs the person in, and
+      // on a fresh phone that must pull their existing data instead of
+      // seeding a brand-new default profile next to it.
+      const r = await verifyOtp({ email, token: otp.trim(), type: 'recovery' });
+      if (!r.ok) throw new Error(r.error);
       hSuccess();
       router.replace({ pathname: '/(auth)/set-password', params: { email } });
     } catch (e) {
@@ -42,6 +44,11 @@ export default function VerifyOtp() {
   };
 
   const onResend = async () => {
+    if (!(await isOnline())) {
+      hError();
+      show('Could not resend', { variant: 'error', description: OFFLINE_AUTH_MESSAGE });
+      return;
+    }
     setResending(true);
     try {
       const { error: err } = await supabase.auth.resetPasswordForEmail(email);
