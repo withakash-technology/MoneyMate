@@ -11,7 +11,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import TransactionRow from '../../components/transactions/TransactionRow';
 import DownloadPdfSheet from '../../components/DownloadPdfSheet';
 import DateRangeSheet from '../../components/DateRangeSheet';
-import { useData } from '../../context/DataContext';
+import { useData } from '../../context/data/DataProvider';
 import { fmtRelative, monthRange, subMonths, safeParse, fmt, startOfDay, endOfDay } from '../../utils/date';
 import { formatAmount } from '../../utils/currency';
 import { useToast } from '../../components/ui/Toast';
@@ -100,12 +100,12 @@ export default function History() {
       key: `d-${title}`,
       title,
       items,
-      net: items.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * Number(t.amount), 0),
+      net: items.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * t.amount_minor, 0) / 100,
     }));
   }, [filtered]);
 
-  const totalIncome = filtered.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
-  const totalExpense = filtered.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+  const totalIncome = filtered.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount_minor, 0) / 100;
+  const totalExpense = filtered.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount_minor, 0) / 100;
 
   const onRefresh = async () => {
     setRefreshing(true);

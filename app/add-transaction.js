@@ -23,11 +23,13 @@ import SegmentedControl from '../components/ui/SegmentedControl';
 import Toggle from '../components/ui/Toggle';
 import Input from '../components/ui/Input';
 import CategoryIcon from '../components/ui/CategoryIcon';
-import { useData } from '../context/DataContext';
+import { useData } from '../context/data/DataProvider';
 import { useToast } from '../components/ui/Toast';
 import { hSuccess, hError, hSelection } from '../utils/haptics';
+import { logError } from '../lib/log';
 import { fmtRelative, advanceRecurring } from '../utils/date';
 import { getCurrencySymbol } from '../utils/currency';
+import { parseAmountInput, toInputText } from '../lib/money';
 
 export default function AddTransaction() {
   const router = useRouter();
@@ -49,7 +51,7 @@ export default function AddTransaction() {
   const expenseOnly = activeProfile?.mode === 'expense_only';
   const existing = useMemo(() => transactions.find((t) => t.id === id), [transactions, id]);
   const [type, setType] = useState(expenseOnly ? 'expense' : (existing?.type || (typeParam === 'income' ? 'income' : 'expense')));
-  const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
+  const [amount, setAmount] = useState(existing ? toInputText(existing.amount_minor) : '');
   const [title_, setTitle] = useState(existing?.title || '');
   const [note, setNote] = useState(existing?.note || '');
   const [categoryId, setCategoryId] = useState(existing?.category_id || null);
@@ -74,7 +76,8 @@ export default function AddTransaction() {
 
   const onSave = async () => {
     if (saving) return; // a second tap while the first save runs would duplicate the transaction
-    const amt = Number(amount);
+    // Exact integer minor units; null for anything but a plain amount with at most 2 decimals.
+    const amt = parseAmountInput(amount);
     if (!amt || amt <= 0) {
       hError();
       show('Enter a valid amount', { variant: 'error' });
@@ -85,7 +88,7 @@ export default function AddTransaction() {
       if (isEdit) {
         await updateTransaction(id, {
           type,
-          amount: amt,
+          amount_minor: amt,
           title: title_,
           note,
           category_id: categoryId,
@@ -96,7 +99,7 @@ export default function AddTransaction() {
       } else {
         await addTransaction({
           type,
-          amount: amt,
+          amount_minor: amt,
           title: title_,
           note,
           category_id: categoryId,
@@ -105,7 +108,7 @@ export default function AddTransaction() {
         if (recurring) {
           await addRecurring({
             type,
-            amount: amt,
+            amount_minor: amt,
             title: title_,
             note,
             category_id: categoryId,
@@ -120,6 +123,7 @@ export default function AddTransaction() {
       }
       close();
     } catch (e) {
+      logError('add-transaction.save', e);
       hError();
       show('Could not save transaction', { variant: 'error' });
     } finally {

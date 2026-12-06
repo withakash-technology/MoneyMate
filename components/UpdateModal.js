@@ -13,7 +13,7 @@ const UpdateModal = ({
   latest,
   releaseNotes,
   mandatory,
-  requiresReinstall,
+  sha256,
   downloading,
   onUpdate,
   onClose,
@@ -31,9 +31,7 @@ const UpdateModal = ({
 
           <Text style={styles.title}>Update available</Text>
           <Text style={styles.subtitle}>
-            {requiresReinstall
-              ? 'This version needs a one-time reinstall. We will guide you so nothing is lost.'
-              : mandatory ? 'This update is required to keep using MoneyMate.' : 'A new version of MoneyMate is ready to install.'}
+            {mandatory ? 'This update is required to keep using MoneyMate.' : 'A new version of MoneyMate is ready to install.'}
           </Text>
 
           <View style={styles.versionRow}>
@@ -48,6 +46,12 @@ const UpdateModal = ({
             </View>
           </View>
 
+          {sha256 ? (
+            <Text selectable style={{ color: COLORS.textMuted, fontFamily: FONT.regular, fontSize: 11, marginBottom: SPACING.md }}>
+              SHA-256: {sha256}
+            </Text>
+          ) : null}
+
           {releaseNotes ? (
             <View style={styles.notesWrap}>
               <Text style={[TEXT_STYLES.label, { marginBottom: SPACING.sm }]}>What's new</Text>
@@ -58,7 +62,7 @@ const UpdateModal = ({
           ) : null}
 
           <Button
-            title={downloading ? 'Opening download…' : requiresReinstall ? 'Prepare to update' : 'Update now'}
+            title={downloading ? 'Opening download…' : 'Update now'}
             onPress={onUpdate}
             loading={downloading}
             disabled={downloading}

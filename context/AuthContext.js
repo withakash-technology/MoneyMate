@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { KEYS, LEGACY_KEYS, getJSON, setJSON, remove, clearAllAppData, clearLocalDataTables } from '../lib/storage';
-import { startAutoSync, stopAutoSync } from '../lib/syncManager';
 import { restoreAfterLogin } from '../lib/authFlow';
 import { signInWithGoogle as googleSignIn } from '../lib/googleAuth';
 import { isOnline, OFFLINE_AUTH_MESSAGE } from '../lib/network';
+import { logError } from '../lib/log';
 
 const AuthContext = createContext(null);
 
@@ -41,9 +41,10 @@ export const AuthProvider = ({ children }) => {
 
         if (!mounted) return;
         if (cachedUser) setUser(cachedUser);
-      } catch {
-        // Local read failed — fall through. Worst case the user lands on
+      } catch (e) {
+        // Local read failed - fall through. Worst case the user lands on
         // welcome; they can sign in again.
+        logError('AuthContext.bootstrap', e);
       } finally {
         if (mounted) setBootstrapping(false);
       }
@@ -57,7 +58,7 @@ export const AuthProvider = ({ children }) => {
         setSessionExpired(false);
         setUser(sess.user || null);
         if (sess.user) {
-          setJSON(KEYS.AUTH_USER, { id: sess.user.id, email: sess.user.email }).catch(() => {});
+          setJSON(KEYS.AUTH_USER, { id: sess.user.id, email: sess.user.email }).catch((e) => logError('AuthContext.cacheUser', e));
         }
         return;
       }
@@ -72,15 +73,12 @@ export const AuthProvider = ({ children }) => {
           // Still "logged in" by identity, but the server session is gone.
           setSessionExpired(true);
         }
-      }).catch(() => {});
+      }).catch((e) => logError('AuthContext.authState', e));
     });
-
-    startAutoSync();
 
     return () => {
       mounted = false;
-      try { sub?.subscription?.unsubscribe?.(); } catch {}
-      stopAutoSync();
+      try { sub?.subscription?.unsubscribe?.(); } catch (e) { logError('AuthContext.unsubscribe', e); }
     };
   }, []);
 
@@ -94,7 +92,7 @@ export const AuthProvider = ({ children }) => {
       return { ok: true, data };
     } catch (e) {
       await remove(KEYS.AUTH_USER);
-      try { await supabase.auth.signOut(); } catch {}
+      try { await supabase.auth.signOut(); } catch (e) { logError('AuthContext.signOutAfterFailedRestore', e); }
       setSession(null);
       setUser(null);
       return { ok: false, error: e?.message || 'Could not load your data. Please try again.' };
@@ -133,7 +131,7 @@ export const AuthProvider = ({ children }) => {
     // logout rather than a refresh failure, and won't preserve the shadow
     // user state.
     await remove(KEYS.AUTH_USER);
-    try { await supabase.auth.signOut(); } catch {}
+    try { await supabase.auth.signOut(); } catch (e) { logError('AuthContext.signOut', e); }
     // Clear local cache so the next login starts fresh from cloud and we
     // never mix data across accounts.
     await clearLocalDataTables();

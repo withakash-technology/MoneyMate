@@ -5,7 +5,7 @@ import { COLORS, FONT, RADIUS, SPACING, themedStyles } from '../../constants/the
 import Sheet from '../ui/Sheet';
 import SheetHeader from '../ui/SheetHeader';
 import { useToast } from '../ui/Toast';
-import { useData } from '../../context/DataContext';
+import { useData } from '../../context/data/DataProvider';
 import { formatAmount } from '../../utils/currency';
 import { hSuccess } from '../../utils/haptics';
 import ProfileEditor from './ProfileEditor';

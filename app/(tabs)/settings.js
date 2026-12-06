@@ -16,10 +16,13 @@ import Button from '../../components/ui/Button';
 import Toggle from '../../components/ui/Toggle';
 import Chip from '../../components/ui/Chip';
 import { useAuth } from '../../context/AuthContext';
-import { useData } from '../../context/DataContext';
+import { useData } from '../../context/data/DataProvider';
 import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../components/ui/Toast';
-import { fullSync, getQueueSize, getLastSyncError } from '../../lib/syncManager';
+import { getEngine, syncNow } from '../../lib/sync';
+import { logError } from '../../lib/log';
+import { saveBackupToDevice, pickBackupFile, importBackup } from '../../lib/backup';
+import { getDb } from '../../lib/db/expo';
 import { supabase } from '../../lib/supabase';
 import { clearLocalDataTables, KEYS, remove } from '../../lib/storage';
 import { CURRENCY_OPTIONS, formatAmount } from '../../utils/currency';
@@ -40,7 +43,7 @@ export default function Settings() {
   const {
     transactions, categories, recurring, settings, syncStatus,
     updateBudget, updateSettings, deleteRecurring, updateRecurring,
-    profiles, activeProfile,
+    profiles, activeProfile, refresh,
   } = useData();
   const { show } = useToast();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
@@ -96,13 +99,6 @@ export default function Settings() {
   };
 
   const onStartUpdate = async () => {
-    // A major version is signed with a new key and can't install over this
-    // app: send the user through the sync / backup / reinstall steps instead.
-    if (updateInfo?.requiresReinstall) {
-      setUpdateModalOpen(false);
-      router.push('/prepare-v2');
-      return;
-    }
     if (!updateInfo?.apkUrl) {
       hError();
       show('Download URL is missing', {
@@ -149,29 +145,82 @@ export default function Settings() {
 
   const [syncing, setSyncing] = useState(false);
 
+  const onSaveBackup = async () => {
+    const r = await saveBackupToDevice(user?.id);
+    if (r.ok) {
+      hSuccess();
+      show('Backup saved', { variant: 'success', description: `${r.counts.transactions} transactions` });
+    } else if (r.reason !== 'cancelled') {
+      hError();
+      show('Could not save the backup', { variant: 'error', description: r.error });
+    }
+  };
+
+  // Restore only ADDS what is missing from this device, never overwrites.
+  const onRestoreBackup = async () => {
+    try {
+      const backup = await pickBackupFile();
+      if (!backup) return;
+      await syncNow({ manual: true }); // so "missing" means missing from the cloud too
+      const db = await getDb();
+      const plan = await importBackup(db, backup, { userId: user?.id, dryRun: true });
+      const n = plan.added.transactions + plan.added.profiles + plan.added.categories + plan.added.recurring_transactions;
+      if (n === 0) {
+        show('Nothing to restore', { variant: 'success', description: 'Everything in this backup is already in your account.' });
+        return;
+      }
+      Alert.alert(
+        'Restore from backup?',
+        `This will add ${plan.added.transactions} transaction${plan.added.transactions === 1 ? '' : 's'} that are missing from your account. Existing data is not changed.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Restore',
+            onPress: async () => {
+              try {
+                await importBackup(db, backup, { userId: user?.id });
+                await refresh();
+                hSuccess();
+                show('Backup restored', { variant: 'success' });
+              } catch (e) {
+                logError('settings.restore', e);
+                hError();
+                show('Restore failed', { variant: 'error', description: e?.message });
+              }
+            },
+          },
+        ]
+      );
+    } catch (e) {
+      logError('settings.restorePick', e);
+      hError();
+      show('Could not read the backup', { variant: 'error', description: e?.message });
+    }
+  };
+
   const onForceSync = async () => {
     setSyncing(true);
     try {
-      const { queue, pull } = await fullSync();
-      // fullSync reports problems in its result instead of throwing, so the
-      // old "Synced successfully" toast showed even when nothing had synced.
-      if (queue?.reason === 'no_session') {
+      const st = await syncNow({ manual: true });
+      if (st.phase === 'session_expired') {
         hError();
         show('Session expired', { variant: 'error', description: 'Sign in again to sync.' });
-      } else if (queue?.reason === 'offline' || pull?.reason === 'offline') {
+      } else if (st.phase === 'offline') {
         hError();
         show("You're offline", { variant: 'warning', description: 'Changes will sync when you reconnect.' });
-      } else if (queue?.remaining > 0 || pull?.error) {
+      } else if (st.dead > 0) {
         hError();
-        show('Sync incomplete', {
-          variant: 'warning',
-          description: getLastSyncError()?.message || pull?.error || `${queue?.remaining} change(s) still pending.`,
-        });
+        show('Some changes could not sync', { variant: 'warning', description: 'Open Sync issues to retry or discard them.' });
+        router.push('/sync-issues');
+      } else if (st.pending > 0 || st.error) {
+        hError();
+        show('Sync incomplete', { variant: 'warning', description: st.error || `${st.pending} change(s) still pending.` });
       } else {
         hSuccess();
         show('Synced successfully', { variant: 'success' });
       }
-    } catch {
+    } catch (e) {
+      logError('settings.forceSync', e);
       hError();
       show('Sync failed', { variant: 'error' });
     } finally {
@@ -187,7 +236,8 @@ export default function Settings() {
   const onLogout = async () => {
     // Logging out clears this device's copy. Anything not yet uploaded would
     // be lost for good, so say so instead of promising "local data stays".
-    const pending = await getQueueSize();
+    const engineState = await (await getEngine()).refreshState();
+    const pending = engineState.pending + engineState.dead;
     if (pending > 0) {
       Alert.alert(
         'Unsynced changes',
@@ -407,6 +457,11 @@ export default function Settings() {
               value={`v${getCurrentVersion()}`}
               onPress={onCheckUpdate}
             />
+          </Section>
+
+          <Section title="Backup">
+            <Row icon="download-outline" label="Save a backup file" onPress={onSaveBackup} />
+            <Row icon="refresh-circle-outline" label="Restore from backup" onPress={onRestoreBackup} />
           </Section>
 
           {/* Danger */}
@@ -696,7 +751,7 @@ export default function Settings() {
           latest={updateInfo?.latest}
           releaseNotes={updateInfo?.releaseNotes}
           mandatory={updateInfo?.mandatory}
-          requiresReinstall={updateInfo?.requiresReinstall}
+          sha256={updateInfo?.sha256}
           downloading={updateDownloading}
           onUpdate={onStartUpdate}
           onClose={() => setUpdateModalOpen(false)}

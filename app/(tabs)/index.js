@@ -14,7 +14,7 @@ import TransactionRow from '../../components/transactions/TransactionRow';
 import EmptyState from '../../components/ui/EmptyState';
 import ProfileSwitcherSheet from '../../components/profiles/ProfileSwitcherSheet';
 import { useAuth } from '../../context/AuthContext';
-import { useData } from '../../context/DataContext';
+import { useData } from '../../context/data/DataProvider';
 import { greeting } from '../../utils/date';
 
 export default function Dashboard() {

@@ -8,7 +8,7 @@ import { useFonts } from 'expo-font';
 import { COLORS } from '../constants/theme';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
-import { DataProvider } from '../context/DataContext';
+import { DataProvider } from '../context/data/DataProvider';
 import { ToastProvider } from '../components/ui/Toast';
 import { ensureFirstLaunchPermission } from '../lib/notifications';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -46,7 +46,7 @@ function RootStack() {
           }}
         />
         <Stack.Screen name="transaction/[id]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="prepare-v2" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="sync-issues" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
     </Stack>
   );

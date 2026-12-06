@@ -5,7 +5,7 @@ const at = (y, m, d, h = 9) => new Date(y, m - 1, d, h, 0, 0);
 const rule = (over = {}) => ({
   id: 'rule-1',
   type: 'expense',
-  amount: 100,
+  amount_minor: 10000,
   title: 'Rent',
   frequency: 'monthly',
   profile_id: 'p1',

@@ -8,7 +8,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import CategoryIcon from '../../components/ui/CategoryIcon';
 import BarsChart from '../../components/charts/BarsChart';
 import LineChart from '../../components/charts/LineChart';
-import { useData } from '../../context/DataContext';
+import { useData } from '../../context/data/DataProvider';
 import { addMonths, subMonths, fmtMonth, monthRange, safeParse } from '../../utils/date';
 import { formatAmount } from '../../utils/currency';
 import { hSelection } from '../../utils/haptics';

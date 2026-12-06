@@ -7,7 +7,7 @@ import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../
 import GradientBackground from '../../components/GradientBackground';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import CategoryEditor from '../../components/categories/CategoryEditor';
-import { useData } from '../../context/DataContext';
+import { useData } from '../../context/data/DataProvider';
 import { useToast } from '../../components/ui/Toast';
 
 export default function Categories() {
