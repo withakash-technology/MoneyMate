@@ -24,6 +24,7 @@ const SettingsCtx = createContext(EMPTY.settings);
 const SyncCtx = createContext(EMPTY_SYNC);
 const ActionsCtx = createContext(null);
 const ReadyCtx = createContext(false);
+const FeaturesCtx = createContext({ slices: {}, apis: {} });
 
 // Keep the previous array when a reload brought nothing new, so unchanged
 // slices don't re-render their consumers.
@@ -39,6 +40,7 @@ export const DataProvider = ({ children }) => {
   const [snap, setSnap] = useState(EMPTY);
   const [syncState, setSyncState] = useState(EMPTY_SYNC);
   const [ready, setReady] = useState(false);
+  const [featureApis, setFeatureApis] = useState({});
   const storeRef = useRef(null);
   const revisionRef = useRef(0);
 
@@ -52,6 +54,7 @@ export const DataProvider = ({ children }) => {
       categories: keep(prev.categories, next.categories),
       recurring: keep(prev.recurring, next.recurring),
       profiles: keep(prev.profiles, next.profiles),
+      features: next.features || {},
     }));
   }, []);
 
@@ -61,6 +64,7 @@ export const DataProvider = ({ children }) => {
     if (bootstrapping || restoring) return undefined;
     if (!userId) {
       storeRef.current = null;
+      setFeatureApis({});
       setSnap(EMPTY);
       setReady(false);
       return undefined;
@@ -82,6 +86,7 @@ export const DataProvider = ({ children }) => {
         await store.init();
         if (cancelled) return;
         storeRef.current = store;
+        setFeatureApis(store.features);
         await reload();
         setReady(true);
 
@@ -133,10 +138,12 @@ export const DataProvider = ({ children }) => {
     };
   }, [refresh]);
 
+  const featuresValue = useMemo(() => ({ slices: snap.features || {}, apis: featureApis }), [snap.features, featureApis]);
   const profilesValue = useMemo(() => ({ profiles: snap.profiles, activeProfileId: snap.activeProfileId }), [snap.profiles, snap.activeProfileId]);
 
   return (
     <ReadyCtx.Provider value={ready}>
+      <FeaturesCtx.Provider value={featuresValue}>
       <ActionsCtx.Provider value={actions}>
         <SyncCtx.Provider value={syncState}>
           <SettingsCtx.Provider value={snap.settings}>
@@ -150,6 +157,7 @@ export const DataProvider = ({ children }) => {
           </SettingsCtx.Provider>
         </SyncCtx.Provider>
       </ActionsCtx.Provider>
+      </FeaturesCtx.Provider>
     </ReadyCtx.Provider>
   );
 };
@@ -158,6 +166,11 @@ export const DataProvider = ({ children }) => {
 export const useSyncState = () => useContext(SyncCtx);
 export const useDataReady = () => useContext(ReadyCtx);
 export const useDataActions = () => useContext(ActionsCtx);
+// A feature module's snapshot slice and api: const { data, api } = useFeature('wallets').
+export const useFeature = (name) => {
+  const { slices, apis } = useContext(FeaturesCtx);
+  return { data: slices[name], api: apis[name] };
+};
 
 // ---- compatibility facade: the API every screen already uses, now scoped to
 // the active profile and backed by SQLite.

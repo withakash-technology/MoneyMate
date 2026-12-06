@@ -16,7 +16,7 @@ describe('data store', () => {
   test('first boot seeds default categories and ONE default profile with a stable id', async () => {
     const { store } = await setup();
     const s = await store.snapshot();
-    expect(s.categories.filter((c) => c.is_default)).toHaveLength(15);
+    expect(s.categories.filter((c) => c.is_default)).toHaveLength(16);
     expect(s.profiles).toHaveLength(1);
     expect(s.profiles[0].is_default).toBe(true);
     expect(s.activeProfileId).toBe(s.profiles[0].id);
@@ -31,7 +31,7 @@ describe('data store', () => {
     await store.init();
     const s = await store.snapshot();
     expect(s.profiles).toHaveLength(1);
-    expect(s.categories).toHaveLength(15);
+    expect(s.categories).toHaveLength(16);
   });
 
   test('amounts are exact integers; display number derives from them', async () => {

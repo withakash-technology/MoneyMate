@@ -10,7 +10,7 @@ let mockDb;
 jest.mock('../lib/db/expo', () => ({
   getDb: async () => mockDb,
   resetDb: async () => {
-    await mockDb.exec(`DELETE FROM outbox; DELETE FROM transactions; DELETE FROM recurring_transactions;
+    await mockDb.exec(`DELETE FROM outbox; DELETE FROM debt_entries; DELETE FROM people; DELETE FROM wallets; DELETE FROM transactions; DELETE FROM recurring_transactions;
       DELETE FROM categories; DELETE FROM profiles; DELETE FROM user_settings; DELETE FROM meta;`);
   },
 }));

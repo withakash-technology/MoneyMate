@@ -47,6 +47,11 @@ function RootStack() {
         />
         <Stack.Screen name="transaction/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="sync-issues" options={{ animation: 'slide_from_right' }} />
+        {/* Feature screens (files are added by the feature branches) */}
+        <Stack.Screen name="bills" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="wallets" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="debts" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="sms-review" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
     </Stack>
   );

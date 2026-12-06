@@ -21,6 +21,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../components/ui/Toast';
 import { getEngine, syncNow } from '../../lib/sync';
 import { logError } from '../../lib/log';
+import { FeatureSettingsSections } from '../../components/settings/featureSections';
 import { saveBackupToDevice, pickBackupFile, importBackup } from '../../lib/backup';
 import { getDb } from '../../lib/db/expo';
 import { supabase } from '../../lib/supabase';
@@ -458,6 +459,8 @@ export default function Settings() {
               onPress={onCheckUpdate}
             />
           </Section>
+
+          <FeatureSettingsSections Section={Section} Row={Row} RowToggle={RowToggle} />
 
           <Section title="Backup">
             <Row icon="download-outline" label="Save a backup file" onPress={onSaveBackup} />

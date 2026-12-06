@@ -9,6 +9,7 @@ import HeroBalanceCard from '../../components/HeroBalanceCard';
 import BudgetProgressBar from '../../components/BudgetProgressBar';
 import QuickActions from '../../components/QuickActions';
 import SyncIndicator from '../../components/SyncIndicator';
+import { HomeFeatureCards } from '../../components/home/featureCards';
 import SessionBanner from '../../components/SessionBanner';
 import TransactionRow from '../../components/transactions/TransactionRow';
 import EmptyState from '../../components/ui/EmptyState';
@@ -104,6 +105,8 @@ export default function Dashboard() {
               onSet={() => router.push('/(tabs)/settings')}
             />
           </View>
+
+          <HomeFeatureCards />
 
           <View style={{ paddingHorizontal: SPACING.xl, marginTop: SPACING.xxl }}>
             <View style={styles.sectionHeader}>

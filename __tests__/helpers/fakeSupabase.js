@@ -1,7 +1,7 @@
 // An in-memory stand-in for the Supabase backend after migration 0003:
 // server_seq stamping, tombstones on delete, and the sync_pull RPC.
 exports.createFakeServer = () => {
-  const tables = { profiles: new Map(), categories: new Map(), recurring_transactions: new Map(), transactions: new Map(), user_settings: new Map() };
+  const tables = Object.fromEntries(['profiles', 'categories', 'wallets', 'people', 'recurring_transactions', 'transactions', 'debt_entries', 'user_settings'].map((t) => [t, new Map()]));
   const tombstones = [];
   let seq = 0;
   const server = {

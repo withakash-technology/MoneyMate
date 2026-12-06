@@ -12,6 +12,7 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
   { id: '00000000-0000-0000-0001-000000000007', name: 'Health',        icon: 'medkit-outline',    color: '#2CB67D', is_default: true, type: 'expense' },
   { id: '00000000-0000-0000-0001-000000000008', name: 'Education',     icon: 'school-outline',    color: '#06B6D4', is_default: true, type: 'expense' },
   { id: '00000000-0000-0000-0001-000000000009', name: 'Other',         icon: 'pricetag-outline',  color: '#6B7280', is_default: true, type: 'expense' },
+  { id: '00000000-0000-0000-0001-000000000010', name: 'Fees & Charges', icon: 'receipt-outline',  color: '#94A3B8', is_default: true, type: 'expense' },
 ];
 
 export const DEFAULT_INCOME_CATEGORIES = [
