@@ -1,5 +1,5 @@
 import { KAV_BEHAVIOR } from '../../constants/keyboard';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, View, StyleSheet, KeyboardAvoidingView, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
@@ -16,6 +16,10 @@ const SCREEN_HEIGHT = Dimensions.get('window').height;
 
 const Sheet = ({ visible, onClose, children }) => {
   const translateY = useSharedValue(SCREEN_HEIGHT);
+  // Build the sheet's children only after it is first opened. A settings page
+  // has ~10 sheets; without this all of them mount on every render.
+  const [everOpened, setEverOpened] = useState(visible);
+  if (visible && !everOpened) setEverOpened(true);
 
   useEffect(() => {
     if (visible) {
@@ -41,6 +45,8 @@ const Sheet = ({ visible, onClose, children }) => {
         translateY.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
       }
     });
+
+  if (!everOpened) return null;
 
   return (
     <Modal visible={visible} animationType="none" onRequestClose={close} statusBarTranslucent>

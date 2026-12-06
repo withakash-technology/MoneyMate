@@ -54,7 +54,6 @@ export default function Settings() {
   const [budgetInput, setBudgetInput] = useState(String(settings.monthly_budget || ''));
   const [thresholdInput, setThresholdInput] = useState(String(settings.alert_threshold || 80));
 
-  const [recurringSheet, setRecurringSheet] = useState(false);
   const [currencySheet, setCurrencySheet] = useState(false);
   const [deleteSheet, setDeleteSheet] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
@@ -506,50 +505,6 @@ export default function Settings() {
               hint="Get notified when this percent of budget is used (50–100)"
             />
             <Button title="Save" onPress={saveBudget} style={{ marginTop: SPACING.md }} />
-          </ScrollView>
-        </Sheet>
-
-        {/* Recurring Sheet */}
-        <Sheet visible={recurringSheet} onClose={() => setRecurringSheet(false)}>
-          <SheetHeader title="Recurring" onClose={() => setRecurringSheet(false)} />
-          <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge }}>
-            {recurring.length === 0 ? (
-              <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 14 }}>
-                No recurring transactions yet. Create one when adding a transaction.
-              </Text>
-            ) : (
-              recurring.map((r) => {
-                const cat = categories.find((c) => c.id === r.category_id);
-                return (
-                  <View key={r.id} style={styles.recItem}>
-                    <View style={[styles.recIcon, { backgroundColor: `${cat?.color || COLORS.primary}25` }]}>
-                      <Ionicons name={cat?.icon || 'repeat-outline'} size={18} color={cat?.color || COLORS.primary} />
-                    </View>
-                    <View style={{ flex: 1, marginLeft: SPACING.md }}>
-                      <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }} numberOfLines={1}>
-                        {r.title || (r.type === 'income' ? 'Income' : 'Expense')}
-                      </Text>
-                      <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12, marginTop: 2 }}>
-                        {formatAmount(r.amount, settings.currency)} · {r.frequency} · {r.is_active ? 'Active' : 'Paused'}
-                      </Text>
-                    </View>
-                    <Toggle value={r.is_active} onChange={(v) => updateRecurring(r.id, { is_active: v })} />
-                    <Pressable
-                      onPress={() => {
-                        Alert.alert('Delete recurring?', 'Existing transactions are not removed.', [
-                          { text: 'Cancel', style: 'cancel' },
-                          { text: 'Delete', style: 'destructive', onPress: () => deleteRecurring(r.id) },
-                        ]);
-                      }}
-                      hitSlop={10}
-                      style={{ marginLeft: SPACING.md }}
-                    >
-                      <Ionicons name="trash-outline" size={18} color={COLORS.textMuted} />
-                    </Pressable>
-                  </View>
-                );
-              })
-            )}
           </ScrollView>
         </Sheet>
 
