@@ -24,10 +24,10 @@ create policy "anyone reads app_versions"
 insert into public.app_versions (platform, version_name, version_code, apk_url, release_notes, mandatory)
 values (
   'android',
-  '1.6.0',
-  9,
-  'https://github.com/kamruj-akash/MoneyMate/releases/download/v1.6.0/MoneyMate-v1.6.0-arm64.apk',
-  E'• Sign in with Google — the only way in now (email/password and email codes removed)\n• Login is required: an account backs up your data and restores it on any phone. Data from the old "continue without account" mode is merged into your account on first sign-in\n• New look: red × ink design in Dark and Light, with Settings → Appearance (System / Light / Dark)\n• New "m." logo, app icon and splash\n• Sync is safer: no more lost changes when saving quickly, correct order for new profiles, edits keep their own timestamp, and Force sync tells the truth\n• Recurring entries no longer drift to the 28th, duplicate across devices, or flood back in after a pause\n• "Session expired" banner and a warning before logout if changes are not uploaded yet\n• Built for Android 16 (API 36); arm64 build is about 35 MB',
+  '1.6.1',
+  10,
+  'https://github.com/kamruj-akash/MoneyMate/releases/download/v1.6.1/MoneyMate-v1.6.1-arm64.apk',
+  E'• Redesigned app: a bold balance card with daily-spend bars, quick actions, and a "left to spend" budget meter on Home\n• New labelled bottom bar with a centred add button\n• History grouped by day with a net total per day; Add screen is amount-first with a category grid and a pinned Save button\n• Analytics shows where your money went as a stacked bar with ranked categories\n• Cleaner Settings with icon tiles; fixes saving a transaction twice when tapping Save quickly',
   false
 )
 on conflict (platform) do update
