@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import CategoryEditor from '../../components/categories/CategoryEditor';
@@ -109,7 +109,7 @@ export default function Categories() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   back: {
     width: 40, height: 40, borderRadius: 20,
     backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
@@ -151,4 +151,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
-});
+}));

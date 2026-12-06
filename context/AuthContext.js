@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { KEYS, LEGACY_KEYS, getJSON, setJSON, remove, clearAllAppData, clearLocalDataTables } from '../lib/storage';
 import { startAutoSync, stopAutoSync } from '../lib/syncManager';
 import { restoreAfterLogin } from '../lib/authFlow';
+import { signInWithGoogle as googleSignIn } from '../lib/googleAuth';
 import { isOnline, OFFLINE_AUTH_MESSAGE } from '../lib/network';
 
 const AuthContext = createContext(null);
@@ -83,13 +84,6 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  const signUp = useCallback(async (email, password) => {
-    if (!(await isOnline())) return { ok: false, error: OFFLINE_AUTH_MESSAGE, offline: true };
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return { ok: false, error: error.message };
-    return { ok: true, data };
-  }, []);
-
   // Runs the shared post-login safety work. If it can't complete we sign the
   // session out again rather than let the app carry on without knowing what
   // the account already holds. Local tables are left alone: when the same
@@ -107,43 +101,27 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  const signIn = useCallback(async (email, password) => {
+  // The only way in. Opens Google's account chooser (via Supabase OAuth),
+  // then runs the same post-login safety work every sign-in needs.
+  // Resolves { ok: true } | { ok: false, cancelled } | { ok: false, error }.
+  const signInWithGoogle = useCallback(async () => {
     if (!(await isOnline())) return { ok: false, error: OFFLINE_AUTH_MESSAGE, offline: true };
 
     // Read BEFORE signing in — the auth listener overwrites AUTH_USER the
     // moment the session is set (see restoreAfterLogin).
     const priorUserId = (await getJSON(KEYS.AUTH_USER, null))?.id || null;
 
-    // IMPORTANT: flip `restoring` BEFORE signInWithPassword. Supabase's
-    // auth listener fires synchronously when the session is set, which
-    // triggers DataContext's effect via user.id change. If `restoring` is
-    // still false at that moment, DataContext reads a half-cleared cache
-    // (no cats yet) and seeds fresh UUIDs which then get pushed to cloud
-    // alongside the cats that fullSync is about to pull — causing dupes.
+    // IMPORTANT: flip `restoring` BEFORE the session exists. Supabase's auth
+    // listener fires as soon as the session is set, which triggers
+    // DataContext's effect via user.id change. If `restoring` is still false
+    // at that moment, DataContext reads a half-cleared cache and seeds fresh
+    // UUIDs which then get pushed to cloud alongside what fullSync is about
+    // to pull — causing dupes.
     setRestoring(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) return { ok: false, error: error.message };
-      return await completeLogin(data, priorUserId);
-    } finally {
-      setRestoring(false);
-    }
-  }, [completeLogin]);
-
-  // Confirms a 6-digit email code: `type` is 'signup' (new account) or
-  // 'recovery' (forgot password). Both mint a session just like a password
-  // login does, so they get exactly the same post-login treatment — before
-  // this existed the OTP screens skipped it, and a password reset on a fresh
-  // phone seeded a second default profile into an account that had one.
-  const verifyOtp = useCallback(async ({ email, token, type }) => {
-    if (!(await isOnline())) return { ok: false, error: OFFLINE_AUTH_MESSAGE, offline: true };
-
-    const priorUserId = (await getJSON(KEYS.AUTH_USER, null))?.id || null;
-    setRestoring(true);
-    try {
-      const { data, error } = await supabase.auth.verifyOtp({ email, token, type });
-      if (error) return { ok: false, error: error.message };
-      return await completeLogin(data, priorUserId);
+      const result = await googleSignIn();
+      if (!result.ok) return result;
+      return await completeLogin({ session: result.session }, priorUserId);
     } finally {
       setRestoring(false);
     }
@@ -163,12 +141,6 @@ export const AuthProvider = ({ children }) => {
     setSession(null);
     setSessionExpired(false);
     setUser(null);
-  }, []);
-
-  const resetPassword = useCallback(async (email) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
-    if (error) return { ok: false, error: error.message };
-    return { ok: true };
   }, []);
 
   const deleteAllLocalData = useCallback(async () => {
@@ -193,11 +165,8 @@ export const AuthProvider = ({ children }) => {
     hasActiveSession: !!session,
     // See state comment: signed-in identity kept, server session lost.
     sessionExpired,
-    signUp,
-    signIn,
-    verifyOtp,
+    signInWithGoogle,
     signOut,
-    resetPassword,
     deleteAllLocalData,
   };
 

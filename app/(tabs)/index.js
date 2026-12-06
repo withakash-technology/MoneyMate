@@ -3,7 +3,7 @@ import { View, Text, ScrollView, RefreshControl, Pressable, StyleSheet } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import HeroBalanceCard from '../../components/HeroBalanceCard';
 import BudgetProgressBar from '../../components/BudgetProgressBar';
@@ -216,7 +216,7 @@ const QuickStat = ({ label, value, icon, color, small }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -266,4 +266,4 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: SPACING.md,
   },
-});
+}));

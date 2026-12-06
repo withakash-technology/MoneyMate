@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { COLORS, FONT, RADIUS, SPACING } from '../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, themedStyles } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 
 // Shown when the server session is gone (revoked / refresh token expired).
@@ -15,18 +15,18 @@ const SessionBanner = () => {
   if (!sessionExpired) return null;
 
   return (
-    <Pressable onPress={() => router.push('/(auth)/login')} style={styles.wrap}>
+    <Pressable onPress={() => router.push('/(auth)/welcome')} style={styles.wrap}>
       <Ionicons name="lock-closed-outline" size={18} color={COLORS.warning} style={{ marginRight: SPACING.sm }} />
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>Session expired</Text>
-        <Text style={styles.sub}>Sign in again to keep syncing. Your data is safe on this device.</Text>
+        <Text style={styles.sub}>Sign in with Google again to keep syncing. Your data is safe on this device.</Text>
       </View>
       <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
     </Pressable>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -40,6 +40,6 @@ const styles = StyleSheet.create({
   },
   title: { color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 13 },
   sub: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
-});
+}));
 
 export default SessionBanner;

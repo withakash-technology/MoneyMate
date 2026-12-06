@@ -3,7 +3,7 @@ import { View, Text, ScrollView, FlatList, RefreshControl, Pressable, StyleSheet
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import Input from '../../components/ui/Input';
 import Chip from '../../components/ui/Chip';
@@ -265,7 +265,7 @@ export default function History() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -310,4 +310,4 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
     overflow: 'hidden',
   },
-});
+}));

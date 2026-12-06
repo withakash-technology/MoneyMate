@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import Button from '../../components/ui/Button';
 import { useData } from '../../context/DataContext';
@@ -138,7 +138,7 @@ const DetailRow = ({ icon, label, value }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -181,4 +181,4 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     marginRight: SPACING.sm,
   },
-});
+}));

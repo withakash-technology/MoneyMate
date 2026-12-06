@@ -9,16 +9,17 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS, FONT, RADIUS, SPACING } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, themedStyles } from '../../constants/theme';
 
 const ToastContext = createContext(null);
 
-const VARIANTS = {
+// A function, not a constant: colours must be read after the theme is applied.
+const getVariants = () => ({
   success: { color: COLORS.success, icon: 'checkmark-circle' },
   error: { color: COLORS.danger, icon: 'alert-circle' },
   info: { color: COLORS.primary, icon: 'information-circle' },
   warning: { color: COLORS.warning, icon: 'warning' },
-};
+});
 
 export const ToastProvider = ({ children }) => {
   const [toast, setToast] = useState(null);
@@ -54,7 +55,7 @@ export const ToastProvider = ({ children }) => {
     opacity: opacity.value,
   }));
 
-  const v = toast ? VARIANTS[toast.variant] || VARIANTS.info : null;
+  const v = toast ? getVariants()[toast.variant] || getVariants().info : null;
 
   return (
     <ToastContext.Provider value={{ show, dismiss }}>
@@ -87,7 +88,7 @@ export const useToast = () => {
   return ctx;
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: {
     position: 'absolute',
     left: SPACING.lg,
@@ -136,4 +137,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 4,
   },
-});
+}));

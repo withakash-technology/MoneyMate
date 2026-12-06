@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import EmptyState from '../../components/ui/EmptyState';
 import PieRing from '../../components/charts/PieRing';
@@ -175,7 +175,7 @@ const Legend = ({ color, label }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   monthSelector: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -215,4 +215,4 @@ const styles = StyleSheet.create({
   dot: {
     width: 10, height: 10, borderRadius: 5, marginRight: SPACING.sm,
   },
-});
+}));

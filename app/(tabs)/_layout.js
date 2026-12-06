@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS, FONT, GRADIENTS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
+import { COLORS, FONT, GRADIENTS, RADIUS, SHADOWS, SPACING, themedStyles } from '../../constants/theme';
 import { hMedium, hSelection } from '../../utils/haptics';
 
 const TAB_DEFS = [
@@ -85,21 +85,18 @@ function TabButton({ focused, icon, label, onPress }) {
         onPressIn={() => { scale.value = withTiming(0.94, { duration: 80, easing: Easing.out(Easing.cubic) }); }}
         onPressOut={() => { scale.value = withTiming(1, { duration: 120, easing: Easing.out(Easing.cubic) }); }}
         onPress={onPress}
-        style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 12 }}
+        style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 8 }}
       >
-        <Ionicons name={icon} size={22} color={focused ? COLORS.primary : COLORS.textMuted} />
         <View
           style={{
-            width: 4,
-            height: 4,
-            borderRadius: 2,
-            backgroundColor: focused ? COLORS.primary : 'transparent',
-            marginTop: 6,
-            shadowColor: COLORS.primary,
-            shadowOpacity: focused ? 0.7 : 0,
-            shadowRadius: 4,
+            paddingHorizontal: 18,
+            paddingVertical: 8,
+            borderRadius: RADIUS.full,
+            backgroundColor: focused ? COLORS.tint : 'transparent',
           }}
-        />
+        >
+          <Ionicons name={icon} size={22} color={focused ? COLORS.primary : COLORS.textMuted} />
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -129,7 +126,7 @@ function FabButton({ onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: {
     position: 'absolute',
     left: SPACING.md,
@@ -155,4 +152,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

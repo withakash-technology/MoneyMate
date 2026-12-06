@@ -38,7 +38,7 @@ const BudgetProgressBar = ({ used = 0, budget = 0, currency = 'BDT', onSet }) =>
               width: 40,
               height: 40,
               borderRadius: 20,
-              backgroundColor: 'rgba(127, 90, 240, 0.15)',
+              backgroundColor: COLORS.tint,
               alignItems: 'center',
               justifyContent: 'center',
               marginRight: SPACING.md,
@@ -74,7 +74,7 @@ const BudgetProgressBar = ({ used = 0, budget = 0, currency = 'BDT', onSet }) =>
         style={{
           height: 8,
           borderRadius: RADIUS.full,
-          backgroundColor: 'rgba(255,255,255,0.06)',
+          backgroundColor: COLORS.track,
           overflow: 'hidden',
         }}
       >

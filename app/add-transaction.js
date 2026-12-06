@@ -15,7 +15,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES } from '../constants/theme';
+import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../constants/theme';
 import GradientBackground from '../components/GradientBackground';
 import Button from '../components/ui/Button';
 import Chip from '../components/ui/Chip';
@@ -289,7 +289,7 @@ const mergeDateKeepTime = (picked, previous) => {
   return merged;
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -349,9 +349,9 @@ const styles = StyleSheet.create({
     fontFamily: FONT.medium,
     fontSize: 14,
   },
-});
+}));
 
-const modalStyles = StyleSheet.create({
+const modalStyles = themedStyles(() => ({
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: COLORS.overlay },
   iosWrap: {
     position: 'absolute',
@@ -361,4 +361,4 @@ const modalStyles = StyleSheet.create({
     borderTopRightRadius: RADIUS.xxl,
     paddingTop: SPACING.lg,
   },
-});
+}));

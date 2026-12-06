@@ -1,35 +1,70 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { COLORS, GRADIENTS, RADIUS, SHADOWS, SPACING, TEXT_STYLES, FONT } from '../../constants/theme';
+import { COLORS, GRADIENTS, RADIUS, SHADOWS, SPACING, TEXT_STYLES, FONT, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import Button from '../../components/ui/Button';
+import Logo from '../../components/Logo';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/ui/Toast';
+import { hError, hSuccess } from '../../utils/haptics';
 
-// Account is mandatory: the only ways in are Sign Up and Login.
+// Account is mandatory, and Google is the only way to get one: no passwords,
+// no email codes. First sign-in creates the account, later ones restore it.
 export default function Welcome() {
   const router = useRouter();
+  const { signInWithGoogle, restoring } = useAuth();
+  const { show } = useToast();
+  const [error, setError] = useState(null);
+
+  const onGoogle = async () => {
+    setError(null);
+    const r = await signInWithGoogle();
+    if (r.ok) {
+      hSuccess();
+      router.replace('/(tabs)');
+      return;
+    }
+    if (r.cancelled) return; // closed the Google window — nothing to report
+    hError();
+    setError(r.error);
+    show('Sign-in failed', { variant: 'error', description: r.error });
+  };
+
+  if (restoring) {
+    return (
+      <GradientBackground>
+        <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={COLORS.primary} size="large" />
+          <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 16, marginTop: SPACING.lg }}>
+            Signing you in…
+          </Text>
+          <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13, marginTop: 6 }}>
+            Restoring your data
+          </Text>
+        </SafeAreaView>
+      </GradientBackground>
+    );
+  }
 
   return (
     <GradientBackground>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         <View style={styles.container}>
           <View style={{ flex: 1 }} />
+          <View style={styles.logoStage}>
+          <View pointerEvents="none" style={styles.haloOuter} />
+          <View pointerEvents="none" style={styles.haloInner} />
           <Animated.View entering={FadeIn.duration(400)} style={[styles.logoWrap, SHADOWS.glow]}>
-            <LinearGradient
-              colors={GRADIENTS.hero}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.logoCircle}
-            >
-              <Text style={styles.logoLetter}>M</Text>
-            </LinearGradient>
+            <Logo size={112} />
           </Animated.View>
+          </View>
 
           <Animated.Text entering={FadeInDown.duration(500).delay(200)} style={[TEXT_STYLES.h1, styles.title]}>
-            MoneyMate
+            MoneyMate<Text style={{ color: COLORS.primary }}>.</Text>
           </Animated.Text>
           <Animated.Text entering={FadeInDown.duration(500).delay(300)} style={styles.tagline}>
             Track smart. Spend smarter.
@@ -39,16 +74,15 @@ export default function Welcome() {
 
           <Animated.View entering={FadeInDown.duration(500).delay(400)} style={{ width: '100%' }}>
             <Button
-              title="Sign Up"
+              title="Continue with Google"
               variant="primary"
-              onPress={() => router.push('/(auth)/signup')}
-              style={{ marginBottom: SPACING.md }}
+              onPress={onGoogle}
+              icon={<Ionicons name="logo-google" size={18} color={COLORS.white} />}
             />
-            <Button
-              title="Login"
-              variant="outline"
-              onPress={() => router.push('/(auth)/login')}
-            />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Text style={styles.fine}>
+              Sign in once — your data is backed up and follows you to any phone.
+            </Text>
           </Animated.View>
         </View>
       </SafeAreaView>
@@ -56,20 +90,43 @@ export default function Welcome() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   container: {
     flex: 1,
     paddingHorizontal: SPACING.xl,
     paddingBottom: SPACING.xxl,
     alignItems: 'center',
   },
+  logoStage: {
+    width: 340,
+    height: 300,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.sm,
+  },
+  haloOuter: {
+    position: 'absolute',
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    borderWidth: 1,
+    borderColor: COLORS.tintBorder,
+    opacity: 0.5,
+  },
+  haloInner: {
+    position: 'absolute',
+    width: 250,
+    height: 250,
+    borderRadius: 125,
+    backgroundColor: COLORS.tint,
+  },
   logoWrap: {
-    marginBottom: SPACING.xxl,
+    borderRadius: 56,
   },
   logoCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+    width: 104,
+    height: 104,
+    borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -83,10 +140,25 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: SPACING.sm,
   },
+  error: {
+    color: COLORS.danger,
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: SPACING.md,
+  },
+  fine: {
+    color: COLORS.textMuted,
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: SPACING.lg,
+    lineHeight: 18,
+  },
   tagline: {
     color: COLORS.textSecondary,
     fontFamily: FONT.regular,
     fontSize: 16,
     textAlign: 'center',
   },
-});
+}));

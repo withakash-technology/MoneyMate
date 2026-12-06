@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import { CATEGORY_ICONS, CATEGORY_COLORS } from '../../constants/icons';
 import Sheet from '../ui/Sheet';
 import SheetHeader from '../ui/SheetHeader';
@@ -29,7 +29,7 @@ const ProfileEditor = ({ visible, onClose, initial, onSave, onDelete }) => {
   const { show } = useToast();
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('person-circle-outline');
-  const [color, setColor] = useState('#7F5AF0');
+  const [color, setColor] = useState('#F32716');
   const [budget, setBudget] = useState('');
   const [threshold, setThreshold] = useState('80');
   // 'salary' = full income + expense view (default).
@@ -42,7 +42,7 @@ const ProfileEditor = ({ visible, onClose, initial, onSave, onDelete }) => {
     if (visible) {
       setName(initial?.name || '');
       setIcon(initial?.icon || 'person-circle-outline');
-      setColor(initial?.color || '#7F5AF0');
+      setColor(initial?.color || '#F32716');
       setBudget(initial?.monthly_budget ? String(initial.monthly_budget) : '');
       setThreshold(initial?.alert_threshold ? String(initial.alert_threshold) : '80');
       setMode(initial?.mode || 'salary');
@@ -237,7 +237,7 @@ const ModeOption = ({ active, color, icon, title, subtitle, onPress }) => (
   </Pressable>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   iconGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -269,6 +269,6 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     borderWidth: 1,
   },
-});
+}));
 
 export default ProfileEditor;

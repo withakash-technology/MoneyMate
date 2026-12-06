@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
-import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES } from '../constants/theme';
+import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../constants/theme';
 import Button from './ui/Button';
 
 // Modal shown when a newer version is published in app_versions. Mandatory
@@ -82,10 +82,10 @@ const UpdateModal = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.66)',
+    backgroundColor: COLORS.overlay,
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.xl,
@@ -103,9 +103,9 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(127,90,240,0.18)',
+    backgroundColor: COLORS.tint,
     borderWidth: 1,
-    borderColor: 'rgba(127,90,240,0.45)',
+    borderColor: COLORS.tintBorder,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.lg,
@@ -178,6 +178,6 @@ const styles = StyleSheet.create({
     fontFamily: FONT.medium,
     fontSize: 14,
   },
-});
+}));
 
 export default UpdateModal;

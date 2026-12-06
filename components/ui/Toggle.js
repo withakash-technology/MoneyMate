@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Pressable } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, interpolateColor } from 'react-native-reanimated';
 import { COLORS } from '../../constants/theme';
 import { hSelection } from '../../utils/haptics';
 
@@ -14,9 +14,7 @@ const Toggle = ({ value, onChange, disabled }) => {
   }, [value]);
 
   const trackStyle = useAnimatedStyle(() => ({
-    backgroundColor: bg.value
-      ? `rgba(127, 90, 240, ${0.6 + bg.value * 0.3})`
-      : 'rgba(255,255,255,0.08)',
+    backgroundColor: interpolateColor(bg.value, [0, 1], [COLORS.track, COLORS.primary]),
   }));
   const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, GRADIENTS, RADIUS, SHADOWS, SPACING, TEXT_STYLES } from '../constants/theme';
+import { COLORS, FONT, GRADIENTS, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../constants/theme';
 import { fmtMonth } from '../utils/date';
 import { formatAmount } from '../utils/currency';
 import AnimatedNumber from './AnimatedNumber';
@@ -25,6 +25,9 @@ const HeroBalanceCard = ({
         end={GRADIENTS.heroAngles.end}
         style={styles.card}
       >
+        {/* Decorative orbs — give the card depth without any image asset. */}
+        <View pointerEvents="none" style={styles.orbLight} />
+        <View pointerEvents="none" style={styles.orbDark} />
         <View style={styles.topRow}>
           <Text style={styles.label}>{expenseOnly ? 'Spent this month' : 'Net Balance'}</Text>
           <View style={styles.monthPill}>
@@ -92,12 +95,30 @@ const Stat = ({ icon, label, value, currency, positive }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   shadowWrap: {
-    borderRadius: 24,
+    borderRadius: 28,
+  },
+  orbLight: {
+    position: 'absolute',
+    right: -56,
+    top: -64,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  orbDark: {
+    position: 'absolute',
+    left: -48,
+    bottom: -80,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: 'rgba(0,0,0,0.16)',
   },
   card: {
-    borderRadius: 24,
+    borderRadius: 28,
     padding: SPACING.xxl,
     overflow: 'hidden',
   },
@@ -152,6 +173,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
     marginHorizontal: SPACING.sm,
   },
-});
+}));
 
 export default HeroBalanceCard;

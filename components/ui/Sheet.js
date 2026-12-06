@@ -9,7 +9,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { COLORS, SPACING } from '../../constants/theme';
+import { COLORS, SPACING, themedStyles } from '../../constants/theme';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
@@ -70,7 +70,7 @@ const Sheet = ({ visible, onClose, children }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   handleWrap: {
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.xs,
@@ -80,8 +80,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: COLORS.handle,
   },
-});
+}));
 
 export default Sheet;

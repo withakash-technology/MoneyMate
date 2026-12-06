@@ -23,7 +23,7 @@ Scan the QR code with Expo Go on your Android device.
 
 ```
 app/                 — expo-router screens
-  (auth)/            — welcome, signup, verify, login
+  (auth)/            — welcome (Continue with Google)
   (tabs)/            — index (dashboard), history, analytics, categories, settings
   add-transaction.js — modal sheet
   transaction/[id].js
@@ -56,8 +56,41 @@ eas build -p android --profile preview
 
 RLS policies and the auto-default-categories trigger run server-side.
 
+## Google sign-in (the only way in)
+
+Accounts are Google-only — no passwords, no email codes. The app uses
+Supabase's Google OAuth with PKCE.
+
+**1. Google Cloud Console** → APIs & Services → Credentials → *Create OAuth
+client ID* → type **Web application**. Add this *Authorized redirect URI*:
+
+```
+https://<your-supabase-host>/auth/v1/callback
+```
+
+Google requires **https** here, so the Supabase host needs a real HTTPS domain.
+
+**2. Supabase (self-hosted: the `auth` / GoTrue service env vars)**
+
+```bash
+GOTRUE_EXTERNAL_GOOGLE_ENABLED=true
+GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID=<client id>
+GOTRUE_EXTERNAL_GOOGLE_SECRET=<client secret>
+GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI=https://<your-supabase-host>/auth/v1/callback
+# let the app receive the OAuth redirect (the `moneymate` scheme from app.json)
+GOTRUE_URI_ALLOW_LIST=moneymate://**
+# Google-only: switch off email/password sign-up at the API too
+GOTRUE_EXTERNAL_EMAIL_ENABLED=false
+```
+
+On hosted Supabase the same settings live in Authentication → Providers →
+Google and Authentication → URL Configuration.
+
+An existing email account is linked automatically when the same Google
+address signs in, so its data is kept.
+
 ## Offline behavior
 
-An account is required: sign up or log in once (needs internet). After that the app works fully offline.
+An account is required: sign in with Google once (needs internet). After that the app works fully offline.
 
 Every write hits AsyncStorage first, then enqueues a sync action. Reads come from local cache. When network returns, the queue drains automatically. App-foreground & 5-minute interval also trigger `fullSync`.

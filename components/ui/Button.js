@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, Text, View, ActivityIndicator, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
-import { COLORS, GRADIENTS, RADIUS, SHADOWS, SPACING, TEXT_STYLES, FONT } from '../../constants/theme';
+import { COLORS, GRADIENTS, RADIUS, SHADOWS, SPACING, TEXT_STYLES, FONT, themedStyles } from '../../constants/theme';
 import { hLight } from '../../utils/haptics';
 
 const AnimPressable = Animated.createAnimatedComponent(Pressable);
@@ -124,7 +124,7 @@ const Button = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -132,6 +132,6 @@ const styles = StyleSheet.create({
   },
   textSm: { fontSize: 14, fontFamily: FONT.medium, color: COLORS.textOnPrimary },
   textLg: { fontSize: 16, fontFamily: FONT.semibold, color: COLORS.textOnPrimary, letterSpacing: 0.2 },
-});
+}));
 
 export default Button;

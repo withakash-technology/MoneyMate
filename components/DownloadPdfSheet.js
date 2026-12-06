@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES } from '../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../constants/theme';
 import Sheet from './ui/Sheet';
 import SheetHeader from './ui/SheetHeader';
 import Button from './ui/Button';
@@ -249,7 +249,7 @@ const DownloadPdfSheet = ({ visible, onClose }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -300,6 +300,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginLeft: 6,
   },
-});
+}));
 
 export default DownloadPdfSheet;

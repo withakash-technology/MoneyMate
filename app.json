@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "moneymate",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.akash.moneymate",
@@ -16,12 +16,12 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/adaptive-icon-background.png",
-        "backgroundColor": "#0A0A0F"
+        "backgroundColor": "#141414"
       },
       "package": "com.akash.moneymate",
       "versionCode": 8,
       "navigationBar": {
-        "backgroundColor": "#0A0A0F",
+        "backgroundColor": "#141414",
         "barStyle": "light-content"
       },
       "permissions": [
@@ -40,19 +40,19 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0A0A0F",
+          "backgroundColor": "#141414",
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
           "android": {
             "image": "./assets/splash-icon.png",
             "resizeMode": "cover",
-            "backgroundColor": "#0A0A0F"
+            "backgroundColor": "#141414"
           },
           "ios": {
             "image": "./assets/splash-icon.png",
             "resizeMode": "cover",
-            "backgroundColor": "#0A0A0F"
+            "backgroundColor": "#141414"
           }
         }
       ],
@@ -60,7 +60,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#7F5AF0"
+          "color": "#F32716"
         }
       ],
       "@react-native-community/datetimepicker",
@@ -75,7 +75,8 @@
           }
         }
       ],
-      "./plugins/with-abi-splits.js"
+      "./plugins/with-abi-splits.js",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": false

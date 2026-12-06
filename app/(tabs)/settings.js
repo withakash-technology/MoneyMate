@@ -4,7 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import SyncIndicator from '../../components/SyncIndicator';
 import Sheet from '../../components/ui/Sheet';
@@ -16,6 +16,7 @@ import Toggle from '../../components/ui/Toggle';
 import Chip from '../../components/ui/Chip';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../components/ui/Toast';
 import { fullSync, getQueueSize, getLastSyncError } from '../../lib/syncManager';
 import { supabase } from '../../lib/supabase';
@@ -26,6 +27,12 @@ import { hSuccess, hError } from '../../utils/haptics';
 import { checkForUpdate, startUpdateDownload, getCurrentVersion } from '../../lib/updates';
 import UpdateModal from '../../components/UpdateModal';
 
+const THEME_OPTIONS = [
+  { value: 'system', label: 'System', icon: 'phone-portrait-outline', hint: 'Match your phone\'s setting' },
+  { value: 'light', label: 'Light', icon: 'sunny-outline', hint: 'Warm cream with red accents' },
+  { value: 'dark', label: 'Dark', icon: 'moon-outline', hint: 'Deep ink with ember red' },
+];
+
 export default function Settings() {
   const router = useRouter();
   const { user, signOut } = useAuth();
@@ -35,6 +42,8 @@ export default function Settings() {
     profiles, activeProfile,
   } = useData();
   const { show } = useToast();
+  const { mode: themeMode, setMode: setThemeMode } = useTheme();
+  const [themeSheet, setThemeSheet] = useState(false);
 
   const [budgetSheet, setBudgetSheet] = useState(false);
   const [budgetInput, setBudgetInput] = useState(String(settings.monthly_budget || ''));
@@ -45,39 +54,6 @@ export default function Settings() {
   const [deleteSheet, setDeleteSheet] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleting, setDeleting] = useState(false);
-
-  const [pwdSheet, setPwdSheet] = useState(false);
-  const [pwdNew, setPwdNew] = useState('');
-  const [pwdNew2, setPwdNew2] = useState('');
-  const [pwdSaving, setPwdSaving] = useState(false);
-
-  const changePassword = async () => {
-    if (pwdNew.length < 8) {
-      hError();
-      show('Password must be at least 8 characters', { variant: 'error' });
-      return;
-    }
-    if (pwdNew !== pwdNew2) {
-      hError();
-      show('Passwords do not match', { variant: 'error' });
-      return;
-    }
-    setPwdSaving(true);
-    try {
-      const { error } = await supabase.auth.updateUser({ password: pwdNew });
-      if (error) throw error;
-      hSuccess();
-      show('Password updated', { variant: 'success', description: 'Use it next time you log in.' });
-      setPwdSheet(false);
-      setPwdNew('');
-      setPwdNew2('');
-    } catch (e) {
-      hError();
-      show('Could not change password', { variant: 'error', description: e?.message });
-    } finally {
-      setPwdSaving(false);
-    }
-  };
 
   const [profilesSheet, setProfilesSheet] = useState(false);
 
@@ -322,10 +298,7 @@ export default function Settings() {
 
               <Button title={syncing ? 'Syncing…' : 'Force sync now'} variant="outline" onPress={onForceSync} loading={syncing} />
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.md }}>
-                <Pressable onPress={() => setPwdSheet(true)} hitSlop={10}>
-                  <Text style={{ color: COLORS.primary, fontFamily: FONT.medium, fontSize: 14 }}>Change password</Text>
-                </Pressable>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: SPACING.md }}>
                 <Pressable onPress={onLogout} hitSlop={10}>
                   <Text style={{ color: COLORS.danger, fontFamily: FONT.medium, fontSize: 14 }}>Logout</Text>
                 </Pressable>
@@ -411,6 +384,12 @@ export default function Settings() {
               label="Currency"
               value={settings.currency || 'BDT'}
               onPress={() => setCurrencySheet(true)}
+            />
+            <Row
+              icon="contrast-outline"
+              label="Appearance"
+              value={THEME_OPTIONS.find((o) => o.value === themeMode)?.label}
+              onPress={() => setThemeSheet(true)}
             />
             <Row
               icon="cloud-download-outline"
@@ -523,6 +502,43 @@ export default function Settings() {
           </ScrollView>
         </Sheet>
 
+        {/* Appearance Sheet */}
+        <Sheet visible={themeSheet} onClose={() => setThemeSheet(false)}>
+          <SheetHeader
+            title="Appearance"
+            subtitle="Light, dark, or follow your phone"
+            onClose={() => setThemeSheet(false)}
+          />
+          <View style={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge, gap: SPACING.sm }}>
+            {THEME_OPTIONS.map((o) => {
+              const active = o.value === themeMode;
+              return (
+                <Pressable
+                  key={o.value}
+                  onPress={async () => {
+                    setThemeSheet(false);
+                    await setThemeMode(o.value);
+                  }}
+                  style={[styles.profileItem, active && { borderColor: COLORS.primary, backgroundColor: COLORS.tint }]}
+                >
+                  <View style={[styles.profileIcon, { backgroundColor: COLORS.tint, borderColor: COLORS.tintBorder }]}>
+                    <Ionicons name={o.icon} size={20} color={COLORS.primary} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: SPACING.md }}>
+                    <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 15 }}>{o.label}</Text>
+                    <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12, marginTop: 2 }}>{o.hint}</Text>
+                  </View>
+                  <Ionicons
+                    name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={22}
+                    color={active ? COLORS.primary : COLORS.textMuted}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        </Sheet>
+
         {/* Unified switcher — same component as the Home chip uses. */}
         <ProfileSwitcherSheet
           visible={profilesSheet}
@@ -604,44 +620,6 @@ export default function Settings() {
               />
             )
           ) : null}
-        </Sheet>
-
-        {/* Change Password Sheet */}
-        <Sheet visible={pwdSheet} onClose={() => !pwdSaving && setPwdSheet(false)}>
-          <SheetHeader
-            title="Change password"
-            subtitle="Pick a new password for your account"
-            onClose={() => !pwdSaving && setPwdSheet(false)}
-          />
-          <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge }} keyboardShouldPersistTaps="handled">
-            <Input
-              label="New password"
-              value={pwdNew}
-              onChangeText={setPwdNew}
-              placeholder="At least 8 characters"
-              secureTextEntry
-              variant="surface"
-              leftIcon="lock-closed-outline"
-              editable={!pwdSaving}
-            />
-            <Input
-              label="Confirm new password"
-              value={pwdNew2}
-              onChangeText={setPwdNew2}
-              placeholder="Re-enter password"
-              secureTextEntry
-              variant="surface"
-              leftIcon="lock-closed-outline"
-              editable={!pwdSaving}
-            />
-            <Button
-              title={pwdSaving ? 'Updating…' : 'Update password'}
-              onPress={changePassword}
-              loading={pwdSaving}
-              disabled={pwdSaving || !pwdNew || !pwdNew2}
-              style={{ marginTop: SPACING.md }}
-            />
-          </ScrollView>
         </Sheet>
 
         {/* Delete My Data Sheet */}
@@ -740,7 +718,7 @@ const Row = ({ icon, label, value, onPress, danger }) => (
       pressed && { backgroundColor: COLORS.surfacePressed },
     ]}
   >
-    <View style={[styles.rowIcon, { backgroundColor: danger ? COLORS.expenseBg : 'rgba(127, 90, 240, 0.15)' }]}>
+    <View style={[styles.rowIcon, { backgroundColor: danger ? COLORS.expenseBg : COLORS.tint }]}>
       <Ionicons name={icon} size={18} color={danger ? COLORS.danger : COLORS.primary} />
     </View>
     <Text style={[{ flex: 1, color: danger ? COLORS.danger : COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }]}>
@@ -757,7 +735,7 @@ const Row = ({ icon, label, value, onPress, danger }) => (
 
 const RowToggle = ({ icon, label, value, onChange }) => (
   <View style={styles.row}>
-    <View style={[styles.rowIcon, { backgroundColor: 'rgba(127, 90, 240, 0.15)' }]}>
+    <View style={[styles.rowIcon, { backgroundColor: COLORS.tint }]}>
       <Ionicons name={icon} size={18} color={COLORS.primary} />
     </View>
     <Text style={[{ flex: 1, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }]}>{label}</Text>
@@ -765,7 +743,7 @@ const RowToggle = ({ icon, label, value, onChange }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   accountCard: {
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADIUS.lg,
@@ -842,4 +820,4 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     borderWidth: 1,
   },
-});
+}));

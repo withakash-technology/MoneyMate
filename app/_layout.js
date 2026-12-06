@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { View, StatusBar, ActivityIndicator } from 'react-native';
 import { Stack, SplashScreen } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import * as SystemUI from 'expo-system-ui';
 import { useFonts } from 'expo-font';
 
 import { COLORS } from '../constants/theme';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { DataProvider } from '../context/DataContext';
 import { ToastProvider } from '../components/ui/Toast';
 import { ensureFirstLaunchPermission } from '../lib/notifications';
@@ -47,6 +47,36 @@ function RootStack() {
   );
 }
 
+// Everything below the data providers is keyed on the theme version, so
+// switching light/dark remounts the UI and every screen re-reads the new
+// palette. Auth + data state live in the providers above and are untouched.
+function ThemedApp() {
+  const { scheme, version, ready: themeReady } = useTheme();
+
+  if (!themeReady) {
+    return <View style={{ flex: 1, backgroundColor: COLORS.bg }} />;
+  }
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: COLORS.bg }}>
+      <SafeAreaProvider>
+        <StatusBar
+          barStyle={scheme === 'light' ? 'dark-content' : 'light-content'}
+          backgroundColor={COLORS.bg}
+          translucent={false}
+        />
+        <AuthProvider>
+          <DataProvider>
+            <ToastProvider key={version}>
+              <RootStack />
+            </ToastProvider>
+          </DataProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
 export default function RootLayout() {
   // Load only the 4 weights we use (instead of all 18 from @expo-google-fonts/inter).
   // Each require() pulls a single .ttf into the bundle, saving ~4-5 MB in the APK.
@@ -56,15 +86,9 @@ export default function RootLayout() {
     Inter_600SemiBold: require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
     Inter_700Bold: require('@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf'),
   });
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    SystemUI.setBackgroundColorAsync(COLORS.bg).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (fontsLoaded) {
-      setReady(true);
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [fontsLoaded]);
@@ -73,14 +97,14 @@ export default function RootLayout() {
   // the welcome / dashboard screen renders first — the system dialog then
   // appears on top, which feels less abrupt than firing during the splash.
   useEffect(() => {
-    if (!ready) return;
+    if (!fontsLoaded) return;
     const t = setTimeout(() => {
       ensureFirstLaunchPermission().catch(() => {});
     }, 800);
     return () => clearTimeout(t);
-  }, [ready]);
+  }, [fontsLoaded]);
 
-  if (!ready) {
+  if (!fontsLoaded) {
     return (
       <View style={{ flex: 1, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={COLORS.primary} />
@@ -89,17 +113,8 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      <SafeAreaProvider>
-        <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} translucent={false} />
-        <AuthProvider>
-          <DataProvider>
-            <ToastProvider>
-              <RootStack />
-            </ToastProvider>
-          </DataProvider>
-        </AuthProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ThemeProvider>
+      <ThemedApp />
+    </ThemeProvider>
   );
 }

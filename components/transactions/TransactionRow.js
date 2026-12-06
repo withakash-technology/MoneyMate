@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
-import { COLORS, FONT, RADIUS, SPACING } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, themedStyles } from '../../constants/theme';
 import { fmtTime } from '../../utils/date';
 import { formatSigned } from '../../utils/currency';
 import { hLight } from '../../utils/haptics';
@@ -45,7 +45,7 @@ const TransactionRow = ({ tx, category, currency = 'BDT', onPress, style }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -78,6 +78,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     letterSpacing: -0.2,
   },
-});
+}));
 
 export default TransactionRow;

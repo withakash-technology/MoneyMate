@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, RADIUS, SPACING } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, themedStyles } from '../../constants/theme';
 import Sheet from '../ui/Sheet';
 import SheetHeader from '../ui/SheetHeader';
 import { useToast } from '../ui/Toast';
@@ -154,7 +154,7 @@ const ProfileSwitcherSheet = ({ visible, onClose }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -190,6 +190,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
-});
+}));
 
 export default ProfileSwitcherSheet;

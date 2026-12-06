@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import { CATEGORY_ICONS, CATEGORY_COLORS } from '../../constants/icons';
 import Sheet from '../ui/Sheet';
 import Input from '../ui/Input';
@@ -133,7 +133,7 @@ const CategoryEditor = ({ visible, onClose, initial, onSave, onDelete }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -165,6 +165,6 @@ const styles = StyleSheet.create({
   colorDot: {
     width: 36, height: 36, borderRadius: 18,
   },
-});
+}));
 
 export default CategoryEditor;
