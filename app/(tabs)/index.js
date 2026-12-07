@@ -14,15 +14,17 @@ import { HomeFeatureCards } from '../../components/home/featureCards';
 import SessionBanner from '../../components/SessionBanner';
 import TransactionRow from '../../components/transactions/TransactionRow';
 import EmptyState from '../../components/ui/EmptyState';
+import Button from '../../components/ui/Button';
 import ProfileSwitcherSheet from '../../components/profiles/ProfileSwitcherSheet';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/data/DataProvider';
 import { greeting } from '../../utils/date';
+import { hSelection } from '../../utils/haptics';
 
 export default function Dashboard() {
   const router = useRouter();
   const { user } = useAuth();
-  const { transactions, categories, settings, getMonthlyStats, refresh, profiles, activeProfile } = useData();
+  const { transactions, categories, settings, getMonthlyStats, refresh, profiles, activeProfile, switchProfile } = useData();
   const [refreshing, setRefreshing] = useState(false);
   const [profileSwitcher, setProfileSwitcher] = useState(false);
 
@@ -68,19 +70,39 @@ export default function Dashboard() {
 
           <SessionBanner />
 
+          {/* One tap switches profile; the last chip opens add / edit. */}
           {profiles && profiles.length > 0 && activeProfile ? (
-            <View style={{ paddingHorizontal: SPACING.xl, marginBottom: SPACING.md }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginBottom: SPACING.md }}
+              contentContainerStyle={styles.profileRow}
+            >
+              {profiles.map((p) => {
+                const on = p.id === activeProfile.id;
+                return (
+                  <Pressable
+                    key={p.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`Profile ${p.name}`}
+                    onPress={() => { if (!on) { hSelection(); switchProfile(p.id); } }}
+                    style={[styles.profileChip, on && { borderColor: p.color, backgroundColor: `${p.color}26` }]}
+                  >
+                    <Ionicons name={p.icon} size={16} color={on ? p.color : COLORS.textMuted} />
+                    <Text style={[styles.profileText, !on && { color: COLORS.textSecondary }]}>{p.name}</Text>
+                  </Pressable>
+                );
+              })}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Profile ${activeProfile.name}. Tap to switch`}
+                accessibilityLabel="Add or edit profiles"
                 onPress={() => setProfileSwitcher(true)}
-                style={[styles.profileChip, { borderColor: `${activeProfile.color}55`, backgroundColor: `${activeProfile.color}18` }]}
+                style={[styles.profileChip, styles.profileMore]}
               >
-                <Ionicons name={activeProfile.icon} size={15} color={activeProfile.color} />
-                <Text style={styles.profileText}>{activeProfile.name}</Text>
-                {profiles.length > 1 ? <Ionicons name="chevron-down" size={14} color={COLORS.textSecondary} style={{ marginLeft: 4 }} /> : null}
+                <Ionicons name={profiles.length > 1 ? 'ellipsis-horizontal' : 'add'} size={18} color={COLORS.textSecondary} />
               </Pressable>
-            </View>
+            </ScrollView>
           ) : null}
 
           <View style={{ paddingHorizontal: SPACING.xl }}>
@@ -103,7 +125,7 @@ export default function Dashboard() {
               used={stats.expense}
               budget={settings.monthly_budget}
               currency={settings.currency}
-              onSet={() => router.push('/(tabs)/settings')}
+              onSet={() => router.push('/settings/budget')}
             />
           </View>
 
@@ -120,7 +142,12 @@ export default function Dashboard() {
             </View>
 
             {recent.length === 0 ? (
-              <EmptyState icon="add-circle-outline" title="Add your first transaction" subtitle="Tap + to start tracking" />
+              <EmptyState
+                icon="receipt-outline"
+                title="No transactions yet"
+                subtitle="What you add will show up here"
+                action={<Button title="Add transaction" onPress={() => router.push('/add-transaction')} fullWidth={false} />}
+              />
             ) : (
               <View style={styles.listCard}>
                 {recent.map((tx, i) => (
@@ -150,7 +177,9 @@ const styles = themedStyles(() => ({
   avatar: { width: 48, height: 48, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.tint, borderWidth: 1, borderColor: COLORS.tintBorder },
   avatarText: { color: COLORS.primary, fontFamily: FONT.bold, fontSize: 20 },
   greet: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13 },
-  profileChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: SPACING.md, minHeight: 36, borderRadius: 999, borderWidth: 1 },
+  profileRow: { paddingHorizontal: SPACING.xl, gap: SPACING.sm },
+  profileChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, minHeight: 40, borderRadius: 999, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
+  profileMore: { minWidth: 40, justifyContent: 'center' },
   profileText: { color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 13, marginLeft: 6 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
   sectionTitle: { color: COLORS.textPrimary, fontFamily: FONT.bold, fontSize: 18, letterSpacing: -0.3 },

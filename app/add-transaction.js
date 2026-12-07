@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Modal,
+  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -23,6 +24,7 @@ import Chip from '../components/ui/Chip';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import Toggle from '../components/ui/Toggle';
 import Input from '../components/ui/Input';
+import PersonSheet from '../components/debts/PersonSheet';
 import CategoryIcon from '../components/ui/CategoryIcon';
 import { useData, useFeature } from '../context/data/DataProvider';
 import { useToast } from '../components/ui/Toast';
@@ -66,6 +68,7 @@ export default function AddTransaction() {
   const [splitOn, setSplitOn] = useState(false);
   const [splitPersonId, setSplitPersonId] = useState(null);
   const [splitShare, setSplitShare] = useState('');
+  const [addingPerson, setAddingPerson] = useState(false);
   // Route params prefill a NEW transaction (reminders, SMS and debts link here).
   const pre = existing || !params ? {} : params;
   const wantedType = existing?.type || str(pre.type);
@@ -160,7 +163,12 @@ export default function AddTransaction() {
       show('Enter a valid charge', { variant: 'error' });
       return;
     }
-    const splitting = !isEdit && !transfer && !recurring && type === 'expense' && splitOn && !!splitPersonId;
+    const splitting = !isEdit && !transfer && type === 'expense' && splitOn;
+    if (splitting && !splitPersonId) {
+      hError();
+      show('Choose who owes you', { variant: 'error' });
+      return;
+    }
     let shareMinor = 0;
     if (splitting) {
       shareMinor = parseAmountInput(splitShare) || 0;
@@ -265,16 +273,32 @@ export default function AddTransaction() {
     </View>
   );
 
+  // Bottom card over a dimmed page. The strip above it closes the card.
   return (
-    <GradientBackground>
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+    <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close"
+        onPress={close}
+        style={{ height: DIM_HEIGHT }}
+      />
+      <View style={modalCard}>
         <KeyboardAvoidingView behavior={KAV_BEHAVIOR} style={{ flex: 1 }}>
-          <View style={styles.headerRow}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={10} style={styles.closeBtn}>
-              <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+          <View style={{ alignItems: 'center', paddingTop: SPACING.md }}>
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: COLORS.handle }} />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.xl, paddingTop: SPACING.md, paddingBottom: SPACING.md }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              onPress={close}
+              hitSlop={10}
+              style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border }}
+            >
+              <Ionicons name="close" size={20} color={COLORS.textSecondary} />
             </Pressable>
-            <Text style={[TEXT_STYLES.h2, { flex: 1, textAlign: 'center' }]}>{title}</Text>
-            <View style={{ width: 44 }} />
+            <Text style={{ flex: 1, textAlign: 'center', color: COLORS.textPrimary, fontFamily: FONT.bold, fontSize: 18 }}>{title}</Text>
+            <View style={{ width: 36 }} />
           </View>
 
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: SPACING.xl }} showsVerticalScrollIndicator={false}>
@@ -375,13 +399,13 @@ export default function AddTransaction() {
                   <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
                 </Pressable>
 
-                {!isEdit && !isTransfer && type === 'expense' && people.length > 0 ? (
+                {!isEdit && !isTransfer && type === 'expense' ? (
                   <View style={[styles.row, styles.rowDivider]}>
                     <CategoryIcon name="people-outline" color={COLORS.primary} size={36} />
                     <Text style={styles.rowLabel}>Split with someone</Text>
                     <Toggle
                       value={splitOn}
-                      onChange={(v) => { setSplitOn(v); if (!v) setSplitPersonId(null); }}
+                      onChange={(v) => { setSplitOn(v); if (v) setRecurring(false); else setSplitPersonId(null); }}
                     />
                   </View>
                 ) : null}
@@ -390,12 +414,12 @@ export default function AddTransaction() {
                   <View style={[styles.row, styles.rowDivider]}>
                     <CategoryIcon name="repeat-outline" color={COLORS.accent} size={36} />
                     <Text style={styles.rowLabel}>Make recurring</Text>
-                    <Toggle value={recurring} onChange={setRecurring} />
+                    <Toggle value={recurring} onChange={(v) => { setRecurring(v); if (v) { setSplitOn(false); setSplitPersonId(null); } }} />
                   </View>
                 ) : null}
               </View>
 
-              {splitOn && !isEdit && !isTransfer && type === 'expense' && people.length > 0 ? (
+              {splitOn && !isEdit && !isTransfer && type === 'expense' ? (
                 <Animated.View entering={FadeIn} style={styles.card}>
                   <Text style={styles.splitLabel}>Who owes you a share</Text>
                   <View style={styles.personRow}>
@@ -413,7 +437,19 @@ export default function AddTransaction() {
                         </Pressable>
                       );
                     })}
+                    <Pressable accessibilityRole="button" onPress={() => setAddingPerson(true)} style={styles.personChip}>
+                      <Text style={styles.personText}>+ New person</Text>
+                    </Pressable>
                   </View>
+                  {parseAmountInput(amount) > 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setSplitShare(toInputText(Math.floor(parseAmountInput(amount) / 2)))}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.halfLink}>Split half and half</Text>
+                    </Pressable>
+                  ) : null}
                   <Input
                     label="Their share"
                     value={splitShare}
@@ -446,7 +482,15 @@ export default function AddTransaction() {
             <Button title={isEdit ? 'Save changes' : 'Save'} onPress={onSave} loading={saving} disabled={saving} />
           </View>
         </KeyboardAvoidingView>
-      </SafeAreaView>
+      </View>
+
+      {addingPerson ? (
+        <PersonSheet
+          visible
+          onClose={() => setAddingPerson(false)}
+          onSubmit={async (v) => { const p = await debtsApi.addPerson(v); setSplitPersonId(p.id); }}
+        />
+      ) : null}
 
       {showDate ? (
         Platform.OS === 'ios' ? (
@@ -476,7 +520,7 @@ export default function AddTransaction() {
           />
         )
       ) : null}
-    </GradientBackground>
+    </View>
   );
 }
 
@@ -489,10 +533,31 @@ const mergeDateKeepTime = (picked, previous) => {
   return merged;
 };
 
+const DIM_HEIGHT = Math.round(Dimensions.get('window').height * 0.08);
+const modalCard = {
+  flex: 1,
+  backgroundColor: '#1A1514',
+  borderTopLeftRadius: 28,
+  borderTopRightRadius: 28,
+  borderWidth: 1,
+  borderBottomWidth: 0,
+  borderColor: 'rgba(255,232,228,0.09)',
+  overflow: 'hidden',
+};
+
 const styles = themedStyles(() => ({
-  headerRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.xl, paddingTop: SPACING.md, paddingBottom: SPACING.sm },
+  card: {
+    flex: 1,
+    backgroundColor: COLORS.bgElevated,
+    borderTopLeftRadius: RADIUS.xxl,
+    borderTopRightRadius: RADIUS.xxl,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+    ...SHADOWS.sheet,
+  },
   closeBtn: {
-    width: 44, height: 44, borderRadius: 16, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
+    width: 36, height: 36, borderRadius: 12, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
     alignItems: 'center', justifyContent: 'center',
   },
   body: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.sm },
@@ -516,6 +581,7 @@ const styles = themedStyles(() => ({
   rowLabel: { flex: 1, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15, marginLeft: SPACING.md },
   rowValue: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 14, marginRight: 6 },
   footer: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.sm, paddingBottom: SPACING.md },
+  halfLink: { color: COLORS.primary, fontFamily: FONT.semibold, fontSize: 13, marginBottom: SPACING.md },
   splitLabel: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 13, marginBottom: SPACING.sm },
   personRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.md },
   personChip: {

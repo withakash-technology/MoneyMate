@@ -7,10 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import SyncIndicator from '../../components/SyncIndicator';
-import ProfileSwitcherSheet from '../../components/profiles/ProfileSwitcherSheet';
 import CategoryIcon from '../../components/ui/CategoryIcon';
 import Button from '../../components/ui/Button';
-import Toggle from '../../components/ui/Toggle';
+import { Section, Row, RowToggle } from '../../components/settings/rows';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/data/DataProvider';
 import { useTheme } from '../../context/ThemeContext';
@@ -34,8 +33,6 @@ export default function Settings() {
   } = useData();
   const { show } = useToast();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
-
-  const [profilesSheet, setProfilesSheet] = useState(false);
 
   // In-app update check (queries public.app_versions in Supabase, compares
   // against the running app's version, opens the GitHub APK URL if newer).
@@ -158,10 +155,15 @@ export default function Settings() {
             <Text style={TEXT_STYLES.h1}>Settings</Text>
           </View>
 
-          {/* Account */}
+          {/* Profile card: who you are, plus everything tied to your profile */}
           <Section>
             <View style={[styles.accountCard, SHADOWS.card]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.lg }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit your details"
+                onPress={() => router.push('/settings/profile')}
+                style={({ pressed }) => [styles.accountHead, pressed && { opacity: 0.7 }]}
+              >
                 <View style={styles.avatar}>
                   <Text style={{ color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 22 }}>
                     {(settings.name || user?.email || '?').charAt(0).toUpperCase()}
@@ -169,98 +171,42 @@ export default function Settings() {
                 </View>
                 <View style={{ flex: 1, marginLeft: SPACING.md }}>
                   <Text style={[TEXT_STYLES.h3]} numberOfLines={1}>
-                    {settings.name || user?.email}
+                    {settings.name || 'Add your name'}
                   </Text>
-                  <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
-                    {settings.name && user?.email ? user.email : (syncStatus.lastSync ? `Last synced ${fmt(syncStatus.lastSync, "h:mm a 'on' MMM d")}` : 'Never synced')}
+                  <Text style={styles.accountSub} numberOfLines={1}>{user?.email}</Text>
+                  <Text style={styles.accountSub} numberOfLines={1}>
+                    {syncStatus.lastSync ? `Synced ${fmt(syncStatus.lastSync, "h:mm a, MMM d")}` : 'Not synced yet'}
                   </Text>
                 </View>
                 <SyncIndicator compact />
+              </Pressable>
+
+              <View style={styles.links}>
+                <CardLink icon="people-outline" label="Profiles" value={`${profiles.length} · ${activeProfile?.name || ''}`} onPress={() => router.push('/settings/profiles')} />
+                <CardLink icon="wallet-outline" label="Budget" value={settings.monthly_budget > 0 ? formatAmount(settings.monthly_budget, settings.currency) : 'Not set'} onPress={() => router.push('/settings/budget')} />
+                <CardLink icon="alarm-outline" label="Reminders" onPress={() => router.push('/settings/reminders')} />
+                <CardLink icon="grid-outline" label="Categories" onPress={() => router.push('/settings/categories')} />
+                <CardLink icon="repeat-outline" label="Recurring bills" value={`${recurring.filter((r) => r.is_active).length} active`} onPress={() => router.push('/bills')} />
               </View>
 
-              <Button title={syncing ? 'Syncing…' : 'Force sync now'} variant="outline" onPress={onForceSync} loading={syncing} />
+              <Button title={syncing ? 'Syncing…' : 'Sync now'} variant="outline" onPress={onForceSync} loading={syncing} />
 
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: SPACING.md }}>
                 <Pressable onPress={onLogout} hitSlop={10}>
-                  <Text style={{ color: COLORS.danger, fontFamily: FONT.medium, fontSize: 14 }}>Logout</Text>
+                  <Text style={{ color: COLORS.danger, fontFamily: FONT.medium, fontSize: 14 }}>Log out</Text>
                 </Pressable>
               </View>
             </View>
           </Section>
 
-          {/* Profiles — single row that opens the unified switcher (also
-              used by the Home chip). Tap any profile inside to switch, tap
-              "⋯" to edit, tap "Add new profile" to create another. */}
-          <Section title="Profile">
-            <Row
-              icon={activeProfile?.icon || 'person-circle-outline'}
-              label={activeProfile?.name || 'Profile'}
-              value={`${profiles.length} ${profiles.length === 1 ? 'profile' : 'profiles'}`}
-              onPress={() => setProfilesSheet(true)}
-            />
-          </Section>
-
-          {/* Personal info */}
-          <Section title="Personal info">
-            <Row
-              icon="person-outline"
-              label="Name"
-              value={settings.name || 'Not set'}
-              onPress={() => router.push('/settings/profile')}
-            />
-            <Row
-              icon="calendar-outline"
-              label="Birth date"
-              value={settings.birth_date ? fmt(settings.birth_date, 'MMM d, yyyy') : 'Not set'}
-              onPress={() => router.push('/settings/profile')}
-            />
-            <Row
-              icon="call-outline"
-              label="Mobile"
-              value={settings.mobile_number || 'Not set'}
-              onPress={() => router.push('/settings/profile')}
-            />
-          </Section>
-
-          {/* Budget */}
-          <Section title="Budget">
-            <Row
-              icon="wallet-outline"
-              label="Monthly budget"
-              value={settings.monthly_budget > 0 ? formatAmount(settings.monthly_budget, settings.currency) : 'Not set'}
-              onPress={() => router.push('/settings/budget')}
-            />
-            <Row
-              icon="notifications-outline"
-              label="Alert threshold"
-              value={`${settings.alert_threshold || 80}%`}
-              onPress={() => router.push('/settings/budget')}
-            />
+          {/* Preferences */}
+          <Section title="Preferences">
             <RowToggle
               icon="alert-outline"
               label="Budget notifications"
               value={settings.notifications_enabled !== false}
               onChange={(v) => updateSettings({ notifications_enabled: v })}
             />
-          </Section>
-
-          {/* Recurring */}
-          <Section title="Recurring transactions">
-            <Row
-              icon="repeat-outline"
-              label="Manage recurring"
-              value={`${recurring.filter((r) => r.is_active).length} active`}
-              onPress={() => router.push('/bills')}
-            />
-          </Section>
-
-          {/* Data */}
-          <Section title="Data">
-            <Row icon="grid-outline" label="Manage categories" onPress={() => router.push('/settings/categories')} />
-          </Section>
-
-          {/* Preferences */}
-          <Section title="Preferences">
             <Row
               icon="cash-outline"
               label="Currency"
@@ -284,7 +230,7 @@ export default function Settings() {
           <FeatureSettingsSections Section={Section} Row={Row} RowToggle={RowToggle} />
 
           {/* Danger */}
-          <Section title="Danger zone">
+          <Section title="Delete data">
             <Row
               icon="trash-outline"
               label="Delete my data"
@@ -293,12 +239,6 @@ export default function Settings() {
             />
           </Section>
         </ScrollView>
-
-        {/* Unified switcher — same component as the Home chip uses. */}
-        <ProfileSwitcherSheet
-          visible={profilesSheet}
-          onClose={() => setProfilesSheet(false)}
-        />
 
         <UpdateModal
           visible={updateModalOpen}
@@ -316,51 +256,28 @@ export default function Settings() {
   );
 }
 
-const Section = ({ title, children }) => (
-  <View style={{ marginTop: SPACING.lg, paddingHorizontal: SPACING.xl }}>
-    {title ? <Text style={[TEXT_STYLES.label, { marginBottom: SPACING.sm }]}>{title}</Text> : null}
-    <View style={{
-      backgroundColor: COLORS.surface,
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: COLORS.border,
-      overflow: 'hidden',
-    }}>
-      {children}
-    </View>
-  </View>
-);
-
-const Row = ({ icon, label, value, onPress, danger }) => (
+// A link inside the profile card: same look as a Row, without its own border.
+const CardLink = ({ icon, label, value, onPress }) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={value ? `${label}, ${value}` : label}
     onPress={onPress}
     android_ripple={{ color: COLORS.shimmer }}
-    style={({ pressed }) => [styles.row, pressed && { backgroundColor: COLORS.surfacePressed }]}
+    style={({ pressed }) => [styles.link, pressed && { backgroundColor: COLORS.surfacePressed }]}
   >
-    <CategoryIcon name={icon} color={danger ? COLORS.danger : COLORS.primary} size={38} />
-    <Text style={[{ flex: 1, marginLeft: SPACING.md, color: danger ? COLORS.danger : COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }]}>
-      {label}
-    </Text>
-    {value ? (
-      <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13, marginRight: SPACING.sm }} numberOfLines={1}>
-        {value}
-      </Text>
-    ) : null}
-    {onPress ? <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} /> : null}
+    <CategoryIcon name={icon} color={COLORS.primary} size={34} />
+    <Text style={styles.linkLabel}>{label}</Text>
+    {value ? <Text style={styles.linkValue} numberOfLines={1}>{value}</Text> : null}
+    <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
   </Pressable>
 );
 
-const RowToggle = ({ icon, label, value, onChange }) => (
-  <View style={styles.row}>
-    <CategoryIcon name={icon} color={COLORS.primary} size={38} />
-    <Text style={[{ flex: 1, marginLeft: SPACING.md, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 }]}>{label}</Text>
-    <Toggle value={value} onChange={onChange} />
-  </View>
-);
-
 const styles = themedStyles(() => ({
+  accountHead: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.lg },
+  links: { borderTopWidth: 1, borderTopColor: COLORS.border, marginBottom: SPACING.md },
+  link: { flexDirection: 'row', alignItems: 'center', minHeight: 54, borderBottomWidth: 1, borderBottomColor: COLORS.border, paddingRight: SPACING.xs },
+  linkLabel: { flex: 1, marginLeft: SPACING.md, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15 },
+  linkValue: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13, marginRight: SPACING.sm, maxWidth: 150 },
   accountCard: {
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: 28,
@@ -373,69 +290,5 @@ const styles = themedStyles(() => ({
     backgroundColor: COLORS.primary,
     alignItems: 'center', justifyContent: 'center',
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-    minHeight: 62,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  rowIcon: {
-    width: 36, height: 36, borderRadius: 18,
-    alignItems: 'center', justifyContent: 'center',
-    marginRight: SPACING.md,
-  },
-  recItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  recIcon: {
-    width: 40, height: 40, borderRadius: 20,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 14,
-    marginBottom: SPACING.lg,
-  },
-  profileRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dpBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: COLORS.overlay },
-  dpIosWrap: {
-    position: 'absolute',
-    bottom: 0, left: 0, right: 0,
-    backgroundColor: COLORS.surfaceElevated,
-    borderTopLeftRadius: RADIUS.xxl,
-    borderTopRightRadius: RADIUS.xxl,
-    paddingTop: SPACING.lg,
-  },
-  profileItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    marginBottom: SPACING.sm,
-  },
-  profileIcon: {
-    width: 44, height: 44, borderRadius: 22,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1,
-  },
+  accountSub: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
 }));

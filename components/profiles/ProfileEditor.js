@@ -26,6 +26,13 @@ const PROFILE_ICONS = [
   'sparkles-outline',
 ];
 
+const NAME_IDEAS = [
+  { name: 'Personal', icon: 'person-circle-outline' },
+  { name: 'Office', icon: 'briefcase-outline' },
+  { name: 'Family', icon: 'people-outline' },
+  { name: 'Business', icon: 'business-outline' },
+];
+
 const ProfileEditor = ({ visible, onClose, initial, onSave, onDelete }) => {
   const { show } = useToast();
   const [name, setName] = useState('');
@@ -55,7 +62,7 @@ const ProfileEditor = ({ visible, onClose, initial, onSave, onDelete }) => {
   const handleSave = async () => {
     if (!name.trim()) {
       hError();
-      show('Name required', { variant: 'error' });
+      show('Give the profile a name', { variant: 'error' });
       return;
     }
     setSaving(true);
@@ -107,10 +114,10 @@ const ProfileEditor = ({ visible, onClose, initial, onSave, onDelete }) => {
     <Sheet visible={visible} onClose={onClose}>
       <SheetHeader
         title={isEdit ? 'Edit profile' : 'New profile'}
-        subtitle={isEdit ? 'Update name, icon, color, or budget' : 'Personal, Office, Family — anything you like'}
+        subtitle={isEdit ? initial?.name : 'A separate set of transactions and budget'}
         onClose={onClose}
       />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.lg }} keyboardShouldPersistTaps="handled">
         <Input
           label="Name"
           value={name}
@@ -121,7 +128,72 @@ const ProfileEditor = ({ visible, onClose, initial, onSave, onDelete }) => {
           autoCapitalize="words"
         />
 
-        <Text style={[TEXT_STYLES.label, { marginTop: SPACING.sm, marginBottom: SPACING.md }]}>Icon</Text>
+        {!isEdit ? (
+          <View style={[styles.chipRow, { marginBottom: SPACING.md }]}>
+            {NAME_IDEAS.map((idea) => (
+              <Pressable
+                key={idea.name}
+                accessibilityRole="button"
+                onPress={() => { hSelection(); setName(idea.name); setIcon(idea.icon); }}
+                style={[styles.chip, name === idea.name && styles.chipOn]}
+              >
+                <Text style={[styles.chipText, name === idea.name && { color: COLORS.textPrimary }]}>{idea.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        <Text style={[TEXT_STYLES.label, { marginTop: SPACING.sm, marginBottom: SPACING.md }]}>What do you want to track?</Text>
+        <View style={{ gap: SPACING.sm }}>
+          <ModeOption
+            active={mode === 'salary'}
+            color={color}
+            icon="wallet-outline"
+            title="Income and expenses"
+            subtitle="See what comes in, what goes out and your balance"
+            onPress={() => { hSelection(); setMode('salary'); }}
+          />
+          <ModeOption
+            active={mode === 'expense_only'}
+            color={color}
+            icon="trending-down-outline"
+            title="Expenses only"
+            subtitle="Just log what you spend"
+            onPress={() => { hSelection(); setMode('expense_only'); }}
+          />
+        </View>
+
+        <View style={{ marginTop: SPACING.xl }}>
+          <Input
+            label="Monthly budget (optional)"
+            value={budget}
+            onChangeText={(v) => setBudget(v.replace(/[^0-9.]/g, ''))}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            variant="surface"
+            leftIcon="cash-outline"
+          />
+          {Number(budget) > 0 ? (
+            <>
+              <Text style={[TEXT_STYLES.label, { marginBottom: SPACING.sm }]}>Warn me when I have used</Text>
+              <View style={styles.chipRow}>
+                {['50', '70', '80', '90', '100'].map((t) => (
+                  <Pressable
+                    key={t}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: threshold === t }}
+                    onPress={() => { hSelection(); setThreshold(t); }}
+                    style={[styles.chip, threshold === t && styles.chipOn]}
+                  >
+                    <Text style={[styles.chipText, threshold === t && { color: COLORS.textPrimary }]}>{t}%</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : null}
+        </View>
+
+        <Text style={[TEXT_STYLES.label, { marginTop: SPACING.md, marginBottom: SPACING.md }]}>Icon</Text>
         <View style={styles.iconGrid}>
           {PROFILE_ICONS.map((ic) => (
             <Pressable
@@ -142,63 +214,32 @@ const ProfileEditor = ({ visible, onClose, initial, onSave, onDelete }) => {
           {CATEGORY_COLORS.map((c) => (
             <Pressable
               key={c}
+              accessibilityLabel={`Color ${c}`}
+              accessibilityState={{ selected: c === color }}
               onPress={() => { hSelection(); setColor(c); }}
               style={[
                 styles.colorDot,
                 { backgroundColor: c, borderWidth: c === color ? 3 : 0, borderColor: COLORS.white },
-                c === color && { shadowColor: c, shadowOpacity: 0.6, shadowRadius: 8, elevation: 4 },
               ]}
             />
           ))}
         </View>
 
-        <Text style={[TEXT_STYLES.label, { marginTop: SPACING.xl, marginBottom: SPACING.md }]}>Mode</Text>
-        <View style={{ gap: SPACING.sm }}>
-          <ModeOption
-            active={mode === 'salary'}
-            color={color}
-            icon="wallet-outline"
-            title="Salary mode"
-            subtitle="Track income + expenses, see net balance and budget."
-            onPress={() => { hSelection(); setMode('salary'); }}
-          />
-          <ModeOption
-            active={mode === 'expense_only'}
-            color={color}
-            icon="trending-down-outline"
-            title="Expense tracking"
-            subtitle="Just log what you spend. No income, no net balance."
-            onPress={() => { hSelection(); setMode('expense_only'); }}
-          />
-        </View>
 
-        <View style={{ marginTop: SPACING.xl }}>
-          <Input
-            label="Monthly budget (optional)"
-            value={budget}
-            onChangeText={(v) => setBudget(v.replace(/[^0-9.]/g, ''))}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            variant="surface"
-            leftIcon="cash-outline"
-          />
-          <Input
-            label="Alert me at (%)"
-            value={threshold}
-            onChangeText={(v) => setThreshold(v.replace(/[^0-9]/g, ''))}
-            keyboardType="number-pad"
-            placeholder="80"
-            variant="surface"
-            leftIcon="warning-outline"
-            hint="Notify when this percent of budget is used (50–100)"
-          />
-        </View>
-
-        <Button title={isEdit ? 'Save changes' : 'Create profile'} onPress={handleSave} loading={saving} disabled={saving} style={{ marginTop: SPACING.md }} />
-        {isEdit && !initial?.is_default ? (
-          <Button title="Delete profile" variant="danger" onPress={handleDelete} style={{ marginTop: SPACING.sm }} />
-        ) : null}
       </ScrollView>
+      <View style={styles.footer}>
+        <Button
+          title={isEdit ? 'Save changes' : 'Create profile'}
+          onPress={handleSave}
+          loading={saving}
+          disabled={saving}
+        />
+        {isEdit && !initial?.is_default ? (
+          <Pressable accessibilityRole="button" onPress={handleDelete} hitSlop={8} style={styles.deleteLink}>
+            <Text style={styles.deleteText}>Delete profile</Text>
+          </Pressable>
+        ) : null}
+      </View>
     </Sheet>
   );
 };
@@ -239,6 +280,19 @@ const ModeOption = ({ active, color, icon, title, subtitle, onPress }) => (
 );
 
 const styles = themedStyles(() => ({
+  footer: {
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  deleteLink: { alignSelf: 'center', paddingVertical: SPACING.md },
+  deleteText: { color: COLORS.danger, fontFamily: FONT.medium, fontSize: 14 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  chip: { minHeight: 40, paddingHorizontal: SPACING.lg, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
+  chipOn: { borderColor: COLORS.tintBorder, backgroundColor: COLORS.tint },
+  chipText: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 13 },
   iconGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -251,6 +305,7 @@ const styles = themedStyles(() => ({
   },
   colorRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
   },
   colorDot: {

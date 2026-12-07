@@ -9,6 +9,7 @@ import GradientBackground from '../../components/GradientBackground';
 import Input from '../../components/ui/Input';
 import Chip from '../../components/ui/Chip';
 import EmptyState from '../../components/ui/EmptyState';
+import Button from '../../components/ui/Button';
 import TransactionRow from '../../components/transactions/TransactionRow';
 import DownloadPdfSheet from '../../components/DownloadPdfSheet';
 import DateRangeSheet from '../../components/DateRangeSheet';
@@ -268,7 +269,8 @@ export default function History() {
             <EmptyState
               icon="search-outline"
               title="No transactions found"
-              subtitle={query ? 'Try a different search term' : 'Add some transactions to see them here'}
+              subtitle={query ? 'Try a different search term' : 'Nothing matches this period and filter'}
+              action={<Button title="Add transaction" onPress={() => router.push('/add-transaction')} fullWidth={false} />}
             />
           </View>
         ) : (
