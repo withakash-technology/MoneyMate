@@ -53,6 +53,11 @@ function RootStack() {
         <Stack.Screen name="sync-issues" options={{ animation: 'slide_from_right' }} />
         {/* Feature screens (files are added by the feature branches) */}
         <Stack.Screen name="bills" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/budget" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/currency" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/appearance" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/profile" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/delete-data" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="wallets" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="debts" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="sms-review" options={{ animation: 'slide_from_right' }} />

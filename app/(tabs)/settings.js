@@ -1,21 +1,16 @@
-import DateTimePicker from '../../components/ui/DateTimePicker';
 import { Alert } from '../../lib/alert';
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Share, Modal, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONT, RADIUS, SHADOWS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import SyncIndicator from '../../components/SyncIndicator';
-import Sheet from '../../components/ui/Sheet';
-import SheetHeader from '../../components/ui/SheetHeader';
 import ProfileSwitcherSheet from '../../components/profiles/ProfileSwitcherSheet';
-import Input from '../../components/ui/Input';
 import CategoryIcon from '../../components/ui/CategoryIcon';
 import Button from '../../components/ui/Button';
 import Toggle from '../../components/ui/Toggle';
-import Chip from '../../components/ui/Chip';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/data/DataProvider';
 import { useTheme } from '../../context/ThemeContext';
@@ -23,19 +18,11 @@ import { useToast } from '../../components/ui/Toast';
 import { getEngine, syncNow } from '../../lib/sync';
 import { logError } from '../../lib/log';
 import { FeatureSettingsSections } from '../../components/settings/featureSections';
-import { supabase } from '../../lib/supabase';
-import { clearLocalDataTables, KEYS, remove } from '../../lib/storage';
-import { CURRENCY_OPTIONS, formatAmount } from '../../utils/currency';
+import { formatAmount } from '../../utils/currency';
 import { fmt } from '../../utils/date';
 import { hSuccess, hError } from '../../utils/haptics';
 import { checkForUpdate, startUpdateDownload, getCurrentVersion } from '../../lib/updates';
 import UpdateModal from '../../components/UpdateModal';
-
-const THEME_OPTIONS = [
-  { value: 'system', label: 'System', icon: 'phone-portrait-outline', hint: 'Match your phone\'s setting' },
-  { value: 'light', label: 'Light', icon: 'sunny-outline', hint: 'Warm cream with red accents' },
-  { value: 'dark', label: 'Dark', icon: 'moon-outline', hint: 'Deep ink with ember red' },
-];
 
 export default function Settings() {
   const router = useRouter();
@@ -47,24 +34,8 @@ export default function Settings() {
   } = useData();
   const { show } = useToast();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
-  const [themeSheet, setThemeSheet] = useState(false);
-
-  const [budgetSheet, setBudgetSheet] = useState(false);
-  const [budgetInput, setBudgetInput] = useState(String(settings.monthly_budget || ''));
-  const [thresholdInput, setThresholdInput] = useState(String(settings.alert_threshold || 80));
-
-  const [currencySheet, setCurrencySheet] = useState(false);
-  const [deleteSheet, setDeleteSheet] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState('');
-  const [deleting, setDeleting] = useState(false);
 
   const [profilesSheet, setProfilesSheet] = useState(false);
-
-  const [profileSheet, setProfileSheet] = useState(false);
-  const [profileName, setProfileName] = useState('');
-  const [profileMobile, setProfileMobile] = useState('');
-  const [profileBirth, setProfileBirth] = useState(null);
-  const [profileBirthOpen, setProfileBirthOpen] = useState(false);
 
   // In-app update check (queries public.app_versions in Supabase, compares
   // against the running app's version, opens the GitHub APK URL if newer).
@@ -116,29 +87,6 @@ export default function Settings() {
       show('Could not open the download', { variant: 'error', description: e?.message });
     } finally {
       setUpdateDownloading(false);
-    }
-  };
-
-  const openProfileSheet = () => {
-    setProfileName(settings.name || '');
-    setProfileMobile(settings.mobile_number || '');
-    setProfileBirth(settings.birth_date ? new Date(settings.birth_date) : null);
-    setProfileSheet(true);
-  };
-
-  const saveProfile = async () => {
-    try {
-      await updateSettings({
-        name: profileName.trim() || null,
-        mobile_number: profileMobile.trim() || null,
-        birth_date: profileBirth ? profileBirth.toISOString().slice(0, 10) : null,
-      });
-      hSuccess();
-      show('Profile saved', { variant: 'success' });
-      setProfileSheet(false);
-    } catch (e) {
-      hError();
-      show('Could not save profile', { variant: 'error', description: e?.message });
     }
   };
 
@@ -202,78 +150,6 @@ export default function Settings() {
     ]);
   };
 
-  const performDelete = async () => {
-    if (deleting) return;
-    setDeleting(true);
-    let accountDeleted = false;
-    let accountDeleteError = null;
-    try {
-      // Delete cloud rows first (so RLS doesn't block them once we sign out).
-      // profiles must be removed too — earlier this was missed and orphaned rows
-      // came back on re-login from another device.
-      if (user?.id) {
-        await Promise.all([
-          supabase.from('transactions').delete().eq('user_id', user.id),
-          supabase.from('categories').delete().eq('user_id', user.id),
-          supabase.from('recurring_transactions').delete().eq('user_id', user.id),
-          supabase.from('user_settings').delete().eq('user_id', user.id),
-          supabase.from('profiles').delete().eq('user_id', user.id),
-        ]);
-
-        // Delete the auth user via SECURITY DEFINER RPC. The anon key can't
-        // touch auth.users directly, so this requires the `delete_user` SQL
-        // function to be installed in Supabase (see supabase/delete_user.sql).
-        const { error } = await supabase.rpc('delete_user');
-        if (error) {
-          accountDeleteError = error;
-        } else {
-          accountDeleted = true;
-        }
-      }
-      // Wipe local data + last-user marker so next login is clean.
-      await clearLocalDataTables();
-      await remove(KEYS.LAST_USER_ID);
-      hSuccess();
-      if (accountDeleted) {
-        show('Your account and all data have been deleted', { variant: 'success' });
-      } else if (accountDeleteError) {
-        show('Data deleted, but account could not be removed', {
-          variant: 'warning',
-          description: accountDeleteError.message || 'Run the delete_user SQL on Supabase.',
-        });
-      } else {
-        show('All local data cleared', { variant: 'success' });
-      }
-      // Sign out and bounce to welcome.
-      await signOut();
-      router.replace('/(auth)/welcome');
-    } catch (e) {
-      hError();
-      show('Could not delete data. Try again.', { variant: 'error', description: e?.message });
-    } finally {
-      setDeleting(false);
-      setDeleteSheet(false);
-      setDeleteConfirm('');
-    }
-  };
-
-  const openDeleteSheet = () => {
-    setDeleteConfirm('');
-    setDeleteSheet(true);
-  };
-
-  const deleteConfirmsMatch =
-    !!user?.email && deleteConfirm.trim().toLowerCase() === user.email.trim().toLowerCase();
-
-  const saveBudget = async () => {
-    const limit = Number(budgetInput) || 0;
-    const thr = Math.min(100, Math.max(50, Number(thresholdInput) || 80));
-    await updateBudget(limit, thr);
-    hSuccess();
-    show('Budget updated', { variant: 'success' });
-    setBudgetSheet(false);
-  };
-
   return (
     <GradientBackground>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -330,19 +206,19 @@ export default function Settings() {
               icon="person-outline"
               label="Name"
               value={settings.name || 'Not set'}
-              onPress={openProfileSheet}
+              onPress={() => router.push('/settings/profile')}
             />
             <Row
               icon="calendar-outline"
               label="Birth date"
               value={settings.birth_date ? fmt(settings.birth_date, 'MMM d, yyyy') : 'Not set'}
-              onPress={openProfileSheet}
+              onPress={() => router.push('/settings/profile')}
             />
             <Row
               icon="call-outline"
               label="Mobile"
               value={settings.mobile_number || 'Not set'}
-              onPress={openProfileSheet}
+              onPress={() => router.push('/settings/profile')}
             />
           </Section>
 
@@ -352,13 +228,13 @@ export default function Settings() {
               icon="wallet-outline"
               label="Monthly budget"
               value={settings.monthly_budget > 0 ? formatAmount(settings.monthly_budget, settings.currency) : 'Not set'}
-              onPress={() => { setBudgetInput(String(settings.monthly_budget || '')); setThresholdInput(String(settings.alert_threshold || 80)); setBudgetSheet(true); }}
+              onPress={() => router.push('/settings/budget')}
             />
             <Row
               icon="notifications-outline"
               label="Alert threshold"
               value={`${settings.alert_threshold || 80}%`}
-              onPress={() => { setBudgetInput(String(settings.monthly_budget || '')); setThresholdInput(String(settings.alert_threshold || 80)); setBudgetSheet(true); }}
+              onPress={() => router.push('/settings/budget')}
             />
             <RowToggle
               icon="alert-outline"
@@ -389,13 +265,13 @@ export default function Settings() {
               icon="cash-outline"
               label="Currency"
               value={settings.currency || 'BDT'}
-              onPress={() => setCurrencySheet(true)}
+              onPress={() => router.push('/settings/currency')}
             />
             <Row
               icon="contrast-outline"
               label="Appearance"
-              value={THEME_OPTIONS.find((o) => o.value === themeMode)?.label}
-              onPress={() => setThemeSheet(true)}
+              value={themeMode === 'dark' ? 'Dark' : themeMode === 'light' ? 'Light' : 'System'}
+              onPress={() => router.push('/settings/appearance')}
             />
             <Row
               icon="cloud-download-outline"
@@ -413,236 +289,16 @@ export default function Settings() {
               icon="trash-outline"
               label="Delete my data"
               danger
-              onPress={openDeleteSheet}
+              onPress={() => router.push('/settings/delete-data')}
             />
           </Section>
         </ScrollView>
-
-        {/* Budget Sheet */}
-        <Sheet visible={budgetSheet} onClose={() => setBudgetSheet(false)}>
-          <SheetHeader
-            title="Monthly budget"
-            subtitle="Set how much you want to spend each month"
-            onClose={() => setBudgetSheet(false)}
-          />
-          <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge }} keyboardShouldPersistTaps="handled">
-            <Input
-              label="Budget amount"
-              value={budgetInput}
-              onChangeText={(v) => setBudgetInput(v.replace(/[^0-9.]/g, ''))}
-              keyboardType="decimal-pad"
-              placeholder="0"
-              variant="surface"
-              leftIcon="cash-outline"
-            />
-            <Input
-              label="Alert me at (%)"
-              value={thresholdInput}
-              onChangeText={(v) => setThresholdInput(v.replace(/[^0-9]/g, ''))}
-              keyboardType="number-pad"
-              placeholder="80"
-              variant="surface"
-              leftIcon="warning-outline"
-              hint="Get notified when this percent of budget is used (50–100)"
-            />
-            <Button title="Save" onPress={saveBudget} style={{ marginTop: SPACING.md }} />
-          </ScrollView>
-        </Sheet>
-
-        {/* Currency Sheet */}
-        <Sheet visible={currencySheet} onClose={() => setCurrencySheet(false)}>
-          <SheetHeader title="Currency" onClose={() => setCurrencySheet(false)} />
-          <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge }}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm }}>
-              {CURRENCY_OPTIONS.map((c) => (
-                <Chip
-                  key={c.code}
-                  label={`${c.code} ${c.symbol}`}
-                  selected={settings.currency === c.code}
-                  onPress={async () => { await updateSettings({ currency: c.code }); setCurrencySheet(false); }}
-                />
-              ))}
-            </View>
-          </ScrollView>
-        </Sheet>
-
-        {/* Appearance Sheet */}
-        <Sheet visible={themeSheet} onClose={() => setThemeSheet(false)}>
-          <SheetHeader
-            title="Appearance"
-            subtitle="Light, dark, or follow your phone"
-            onClose={() => setThemeSheet(false)}
-          />
-          <View style={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge, gap: SPACING.sm }}>
-            {THEME_OPTIONS.map((o) => {
-              const active = o.value === themeMode;
-              return (
-                <Pressable
-                  key={o.value}
-                  onPress={async () => {
-                    setThemeSheet(false);
-                    await setThemeMode(o.value);
-                  }}
-                  style={[styles.profileItem, active && { borderColor: COLORS.primary, backgroundColor: COLORS.tint }]}
-                >
-                  <View style={[styles.profileIcon, { backgroundColor: COLORS.tint, borderColor: COLORS.tintBorder }]}>
-                    <Ionicons name={o.icon} size={20} color={COLORS.primary} />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: SPACING.md }}>
-                    <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 15 }}>{o.label}</Text>
-                    <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12, marginTop: 2 }}>{o.hint}</Text>
-                  </View>
-                  <Ionicons
-                    name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={22}
-                    color={active ? COLORS.primary : COLORS.textMuted}
-                  />
-                </Pressable>
-              );
-            })}
-          </View>
-        </Sheet>
 
         {/* Unified switcher — same component as the Home chip uses. */}
         <ProfileSwitcherSheet
           visible={profilesSheet}
           onClose={() => setProfilesSheet(false)}
         />
-
-        {/* Personal info Sheet */}
-        <Sheet visible={profileSheet} onClose={() => setProfileSheet(false)}>
-          <SheetHeader
-            title="Edit profile"
-            subtitle="Personalize your account"
-            onClose={() => setProfileSheet(false)}
-          />
-          <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge }} keyboardShouldPersistTaps="handled">
-            <Input
-              label="Name"
-              value={profileName}
-              onChangeText={setProfileName}
-              placeholder="Your full name"
-              variant="surface"
-              leftIcon="person-outline"
-              autoCapitalize="words"
-            />
-
-            <Pressable onPress={() => setProfileBirthOpen(true)} style={styles.profileRow}>
-              <View style={styles.profileRowLeft}>
-                <Ionicons name="calendar-outline" size={18} color={COLORS.textSecondary} />
-                <View style={{ marginLeft: SPACING.sm }}>
-                  <Text style={[TEXT_STYLES.label, { marginBottom: 2 }]}>Birth date</Text>
-                  <Text style={{ color: profileBirth ? COLORS.textPrimary : COLORS.textMuted, fontFamily: FONT.medium, fontSize: 15 }}>
-                    {profileBirth ? fmt(profileBirth, 'MMM d, yyyy') : 'Tap to pick'}
-                  </Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-            </Pressable>
-
-            <Input
-              label="Mobile number"
-              value={profileMobile}
-              onChangeText={setProfileMobile}
-              placeholder="+880 1XXX XXXXXX"
-              variant="surface"
-              leftIcon="call-outline"
-              keyboardType="phone-pad"
-              autoCapitalize="none"
-            />
-
-            <Button title="Save profile" onPress={saveProfile} style={{ marginTop: SPACING.md }} />
-          </ScrollView>
-
-          {profileBirthOpen ? (
-            Platform.OS === 'ios' ? (
-              <Modal transparent animationType="fade" visible onRequestClose={() => setProfileBirthOpen(false)}>
-                <Pressable style={styles.dpBackdrop} onPress={() => setProfileBirthOpen(false)} />
-                <View style={styles.dpIosWrap}>
-                  <DateTimePicker
-                    value={profileBirth || new Date(2000, 0, 1)}
-                    mode="date"
-                    display="spinner"
-                    maximumDate={new Date()}
-                    onChange={(_, d) => d && setProfileBirth(d)}
-                    themeVariant="dark"
-                    textColor={COLORS.textPrimary}
-                  />
-                  <Button title="Done" onPress={() => setProfileBirthOpen(false)} style={{ margin: SPACING.lg }} />
-                </View>
-              </Modal>
-            ) : (
-              <DateTimePicker
-                value={profileBirth || new Date(2000, 0, 1)}
-                mode="date"
-                display="default"
-                maximumDate={new Date()}
-                onChange={(event, d) => {
-                  setProfileBirthOpen(false);
-                  if (event.type === 'set' && d) setProfileBirth(d);
-                }}
-              />
-            )
-          ) : null}
-        </Sheet>
-
-        {/* Delete My Data Sheet */}
-        <Sheet visible={deleteSheet} onClose={() => !deleting && setDeleteSheet(false)}>
-          <SheetHeader title="Delete my data" onClose={() => !deleting && setDeleteSheet(false)} />
-          <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.xl, paddingBottom: SPACING.huge }} keyboardShouldPersistTaps="handled">
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                backgroundColor: COLORS.expenseBg,
-                borderWidth: 1,
-                borderColor: COLORS.expenseBorder,
-                borderRadius: RADIUS.lg,
-                padding: SPACING.lg,
-                marginBottom: SPACING.xl,
-              }}
-            >
-              <Ionicons name="warning" size={20} color={COLORS.danger} style={{ marginRight: SPACING.sm, marginTop: 2 }} />
-              <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.regular, fontSize: 14, lineHeight: 20, flex: 1 }}>
-                This will <Text style={{ fontFamily: FONT.semibold, color: COLORS.danger }}>permanently delete</Text> every transaction, category, recurring item, and setting from both the cloud and this device. The action cannot be undone.
-              </Text>
-            </View>
-
-            <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13, marginBottom: SPACING.sm }}>
-              To confirm, type your email below:
-            </Text>
-            <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 15, marginBottom: SPACING.md }}>
-              {user?.email}
-            </Text>
-
-            <Input
-              value={deleteConfirm}
-              onChangeText={setDeleteConfirm}
-              placeholder={user?.email}
-              variant="surface"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              leftIcon="mail-outline"
-              editable={!deleting}
-            />
-
-            <Button
-              title={deleting ? 'Deleting…' : 'Delete forever'}
-              variant="danger"
-              onPress={performDelete}
-              loading={deleting}
-              disabled={!deleteConfirmsMatch || deleting}
-              style={{ marginTop: SPACING.md }}
-            />
-            <Button
-              title="Cancel"
-              variant="ghost"
-              onPress={() => !deleting && setDeleteSheet(false)}
-              style={{ marginTop: SPACING.sm }}
-              disabled={deleting}
-            />
-          </ScrollView>
-        </Sheet>
 
         <UpdateModal
           visible={updateModalOpen}
