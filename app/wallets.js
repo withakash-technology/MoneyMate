@@ -263,5 +263,5 @@ const styles = themedStyles(() => ({
   separator: { height: 1, backgroundColor: COLORS.border, marginLeft: 78, marginRight: SPACING.lg },
   archivedToggle: { paddingVertical: SPACING.lg, alignItems: 'center' },
   archivedText: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 13 },
-  label: { color: COLORS.textSecondary, fontFamily: FONT.semibold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', marginTop: SPACING.md, marginBottom: SPACING.sm },
+  label: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 14, marginTop: SPACING.md, marginBottom: SPACING.sm },
 }));

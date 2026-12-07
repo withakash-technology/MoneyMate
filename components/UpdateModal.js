@@ -150,9 +150,7 @@ const styles = themedStyles(() => ({
   versionLabel: {
     color: COLORS.textMuted,
     fontFamily: FONT.medium,
-    fontSize: 11,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    fontSize: 13,
     marginBottom: 4,
   },
   versionValue: {

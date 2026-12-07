@@ -159,7 +159,7 @@ const Stat = ({ icon, label, value, color, small }) => (
         <Ionicons name={icon} size={14} color={color} />
       </View>
     </View>
-    <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }}>
+    <Text style={{ color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 13 }}>
       {label}
     </Text>
     <Text

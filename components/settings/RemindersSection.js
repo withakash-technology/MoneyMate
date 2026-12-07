@@ -30,7 +30,7 @@ const RemindersSection = ({ Section, Row, RowToggle }) => {
 
   const update = useCallback(async (patch) => {
     try {
-      if (patch.dailyEnabled || patch.billsEnabled) {
+      if (patch.dailyEnabled || patch.billsEnabled || patch.monthlyEnabled) {
         const ok = await requestPermissions();
         if (!ok) {
           Alert.alert('Notifications are off', 'Allow notifications for MoneyMate in your phone settings to get reminders.');
@@ -66,6 +66,12 @@ const RemindersSection = ({ Section, Row, RowToggle }) => {
         label="Bill reminders"
         value={prefs.billsEnabled}
         onChange={(v) => update({ billsEnabled: v })}
+      />
+      <RowToggle
+        icon="stats-chart-outline"
+        label="Monthly summary"
+        value={prefs.monthlyEnabled}
+        onChange={(v) => update({ monthlyEnabled: v })}
       />
       <Row icon="receipt-outline" label="Bills & subscriptions" onPress={() => router.push('/bills')} />
 

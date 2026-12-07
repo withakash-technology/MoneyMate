@@ -60,6 +60,12 @@ export default function AddTransaction() {
   const expenseOnly = activeProfile?.mode === 'expense_only';
   const existing = useMemo(() => transactions.find((t) => t.id === id), [transactions, id]);
   const { data: walletData } = useFeature('wallets');
+  const { data: debtsData, api: debtsApi } = useFeature('debts');
+  const people = useMemo(() => debtsData?.people || [], [debtsData]);
+  // Shared expense: the user paid the whole amount, one person owes their share.
+  const [splitOn, setSplitOn] = useState(false);
+  const [splitPersonId, setSplitPersonId] = useState(null);
+  const [splitShare, setSplitShare] = useState('');
   // Route params prefill a NEW transaction (reminders, SMS and debts link here).
   const pre = existing || !params ? {} : params;
   const wantedType = existing?.type || str(pre.type);
@@ -154,6 +160,16 @@ export default function AddTransaction() {
       show('Enter a valid charge', { variant: 'error' });
       return;
     }
+    const splitting = !isEdit && !transfer && !recurring && type === 'expense' && splitOn && !!splitPersonId;
+    let shareMinor = 0;
+    if (splitting) {
+      shareMinor = parseAmountInput(splitShare) || 0;
+      if (shareMinor <= 0 || shareMinor >= amt) {
+        hError();
+        show("Their share must be more than 0 and less than the total", { variant: 'error' });
+        return;
+      }
+    }
     setSaving(true);
     try {
       if (isEdit) {
@@ -172,7 +188,7 @@ export default function AddTransaction() {
       } else {
         await addTransaction({
           type,
-          amount_minor: amt,
+          amount_minor: splitting ? amt - shareMinor : amt,
           title: title_,
           note,
           category_id: transfer ? null : categoryId,
@@ -181,6 +197,17 @@ export default function AddTransaction() {
           recurring_id: str(params.recurring_id),
           created_at: date.toISOString(),
         });
+        if (splitting) {
+          // The wallet paid the full amount: this lent entry takes the share out
+          // of the wallet and records that the person owes it back.
+          await debtsApi.addEntry({
+            personId: splitPersonId,
+            kind: 'lent',
+            amount_minor: shareMinor,
+            walletId: walletId || defaultWallet?.id || null,
+            note: title_ || 'Shared expense',
+          });
+        }
         if (transfer && chargeMinor > 0) {
           await addTransaction({
             type: 'expense',
@@ -348,6 +375,17 @@ export default function AddTransaction() {
                   <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
                 </Pressable>
 
+                {!isEdit && !isTransfer && type === 'expense' && people.length > 0 ? (
+                  <View style={[styles.row, styles.rowDivider]}>
+                    <CategoryIcon name="people-outline" color={COLORS.primary} size={36} />
+                    <Text style={styles.rowLabel}>Split with someone</Text>
+                    <Toggle
+                      value={splitOn}
+                      onChange={(v) => { setSplitOn(v); if (!v) setSplitPersonId(null); }}
+                    />
+                  </View>
+                ) : null}
+
                 {!isEdit && !isTransfer ? (
                   <View style={[styles.row, styles.rowDivider]}>
                     <CategoryIcon name="repeat-outline" color={COLORS.accent} size={36} />
@@ -356,6 +394,36 @@ export default function AddTransaction() {
                   </View>
                 ) : null}
               </View>
+
+              {splitOn && !isEdit && !isTransfer && type === 'expense' && people.length > 0 ? (
+                <Animated.View entering={FadeIn} style={styles.card}>
+                  <Text style={styles.splitLabel}>Who owes you a share</Text>
+                  <View style={styles.personRow}>
+                    {people.map((p) => {
+                      const on = splitPersonId === p.id;
+                      return (
+                        <Pressable
+                          key={p.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on }}
+                          onPress={() => setSplitPersonId(p.id)}
+                          style={[styles.personChip, on && styles.personChipOn]}
+                        >
+                          <Text style={[styles.personText, on && styles.personTextOn]}>{p.name}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Input
+                    label="Their share"
+                    value={splitShare}
+                    onChangeText={setSplitShare}
+                    placeholder="0"
+                    keyboardType="decimal-pad"
+                    variant="underline"
+                  />
+                </Animated.View>
+              ) : null}
 
               {recurring && !isEdit && !isTransfer ? (
                 <Animated.View entering={FadeIn} style={{ marginTop: SPACING.md }}>
@@ -435,7 +503,7 @@ const styles = themedStyles(() => ({
     // react-native-web: no focus ring, and don't stretch across the row
     ...Platform.select({ web: { outlineStyle: 'none', width: 220 } }),
   },
-  sectionLabel: { color: COLORS.textSecondary, fontFamily: FONT.semibold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: SPACING.md },
+  sectionLabel: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 14, marginBottom: SPACING.md },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.xl },
   catTile: {
     width: '23.2%', alignItems: 'center', paddingVertical: SPACING.md, paddingHorizontal: 4,
@@ -448,6 +516,15 @@ const styles = themedStyles(() => ({
   rowLabel: { flex: 1, color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 15, marginLeft: SPACING.md },
   rowValue: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 14, marginRight: 6 },
   footer: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.sm, paddingBottom: SPACING.md },
+  splitLabel: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 13, marginBottom: SPACING.sm },
+  personRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.md },
+  personChip: {
+    paddingHorizontal: SPACING.md, minHeight: 36, justifyContent: 'center', borderRadius: 999,
+    borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surfaceElevated,
+  },
+  personChipOn: { borderColor: COLORS.tintBorder, backgroundColor: COLORS.tint },
+  personText: { color: COLORS.textSecondary, fontFamily: FONT.medium, fontSize: 14 },
+  personTextOn: { color: COLORS.textPrimary, fontFamily: FONT.semibold },
 }));
 
 const modalStyles = themedStyles(() => ({

@@ -256,7 +256,7 @@ export default function Settings() {
 
           {/* Data */}
           <Section title="Data">
-            <Row icon="grid-outline" label="Manage categories" onPress={() => router.push('/(tabs)/categories')} />
+            <Row icon="grid-outline" label="Manage categories" onPress={() => router.push('/settings/categories')} />
           </Section>
 
           {/* Preferences */}

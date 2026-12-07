@@ -126,7 +126,7 @@ const Chip = ({ label, active, onPress }) => (
 
 const styles = themedStyles(() => ({
   wrap: { paddingHorizontal: SPACING.xl, paddingBottom: SPACING.lg },
-  label: { color: COLORS.textMuted, fontFamily: FONT.medium, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase' },
+  label: { color: COLORS.textMuted, fontFamily: FONT.medium, fontSize: 13 },
   headline: { color: COLORS.textPrimary, fontFamily: FONT.semibold, fontSize: 22, marginBottom: SPACING.lg },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.md },
   navBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surface },

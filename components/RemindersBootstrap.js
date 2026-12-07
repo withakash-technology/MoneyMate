@@ -60,6 +60,7 @@ const RemindersBootstrap = () => {
         now: new Date(),
         daily: { enabled: prefs.dailyEnabled, hour: prefs.hour, minute: prefs.minute },
         billsEnabled: prefs.billsEnabled,
+        monthlySummary: prefs.monthlyEnabled !== false,
         recurring,
         debts,
         loggedToday,

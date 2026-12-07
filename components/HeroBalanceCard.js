@@ -25,16 +25,13 @@ const HeroBalanceCard = ({
   const [barsW, setBarsW] = React.useState(0);
 
   return (
-    <View style={[styles.shadowWrap, SHADOWS.glow]}>
+    <View style={[styles.shadowWrap, SHADOWS.card]}>
       <LinearGradient
         colors={GRADIENTS.hero}
         start={GRADIENTS.heroAngles.start}
         end={GRADIENTS.heroAngles.end}
         style={styles.card}
       >
-        <View pointerEvents="none" style={styles.orbLight} />
-        <View pointerEvents="none" style={styles.orbDark} />
-
         <View style={styles.topRow}>
           <Text style={styles.label}>{expenseOnly ? 'Spent this month' : 'Net balance'}</Text>
           <View style={styles.monthPill}>
@@ -79,17 +76,9 @@ const Tile = ({ icon, label, value }) => (
 const styles = themedStyles(() => ({
   shadowWrap: { borderRadius: 32 },
   card: { borderRadius: 32, padding: SPACING.xl, paddingTop: SPACING.xl, overflow: 'hidden' },
-  orbLight: {
-    position: 'absolute', right: -70, top: -80, width: 240, height: 240, borderRadius: 120,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-  },
-  orbDark: {
-    position: 'absolute', left: -60, bottom: -90, width: 200, height: 200, borderRadius: 100,
-    backgroundColor: 'rgba(0,0,0,0.16)',
-  },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: {
-    color: 'rgba(255,255,255,0.82)', fontFamily: FONT.semibold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.86)', fontFamily: FONT.medium, fontSize: 14,
   },
   monthPill: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: SPACING.md, paddingVertical: 5, borderRadius: 999 },
   monthText: { color: '#FFFFFF', fontFamily: FONT.semibold, fontSize: 12 },
@@ -105,7 +94,7 @@ const styles = themedStyles(() => ({
     width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.22)',
   },
-  tileLabel: { color: 'rgba(255,255,255,0.75)', fontFamily: FONT.medium, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' },
+  tileLabel: { color: 'rgba(255,255,255,0.8)', fontFamily: FONT.medium, fontSize: 12 },
   tileValue: { color: '#FFFFFF', fontFamily: FONT.semibold, fontSize: 16, letterSpacing: -0.3, marginTop: 1 },
 }));
 

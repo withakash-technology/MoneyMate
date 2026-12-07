@@ -29,6 +29,8 @@ const FeaturesCtx = createContext({ slices: {}, apis: {} });
 
 // Keep the previous array when a reload brought nothing new, so unchanged
 // slices don't re-render their consumers.
+const RELOAD_COALESCE_MS = 40;
+
 const sameRows = (a, b) => a.length === b.length && a.every((r, i) => r.id === b[i].id && r.updated_at === b[i].updated_at);
 const keep = (prev, next) => (sameRows(prev, next) ? prev : next);
 
@@ -59,6 +61,19 @@ export const DataProvider = ({ children }) => {
     }));
   }, []);
 
+  // Writes often come in bursts (recurring posts, a sync pulling many rows,
+  // SMS import). Each one used to trigger a full snapshot; now a burst is
+  // coalesced into one reload shortly after the last change.
+  const reloadTimer = useRef(null);
+  const scheduleReload = useCallback(() => {
+    clearTimeout(reloadTimer.current);
+    reloadTimer.current = setTimeout(() => {
+      reloadTimer.current = null;
+      reload().catch((e) => logError('DataProvider.reload', e));
+    }, RELOAD_COALESCE_MS);
+  }, [reload]);
+  useEffect(() => () => clearTimeout(reloadTimer.current), []);
+
   // Open the database and seed once the login flow has settled (waiting for
   // `restoring` so we never seed from a half-cleared database mid-login).
   useEffect(() => {
@@ -81,7 +96,7 @@ export const DataProvider = ({ children }) => {
         const store = createDataStore({
           db,
           getUserId: () => userIdRef.current,
-          onChange: (what) => { reload().catch((e) => logError('DataProvider.reload', e)); if (what !== 'init') syncSoon(); },
+          onChange: (what) => { scheduleReload(); if (what !== 'init') syncSoon(); },
           onBudgetCheck: (args) => { maybeAlertBudget(args).catch((e) => logError('budgetAlert', e)); },
         });
         await store.init();
@@ -95,7 +110,7 @@ export const DataProvider = ({ children }) => {
         setSyncState(engine.getState());
         unsubEngine = engine.subscribe((s) => {
           setSyncState(s);
-          if (s.revision !== revisionRef.current) { revisionRef.current = s.revision; reload().catch((e) => logError('DataProvider.reload', e)); }
+          if (s.revision !== revisionRef.current) { revisionRef.current = s.revision; scheduleReload(); }
         });
         await engine.refreshState();
         stopAuto = startAutoSync();
@@ -118,7 +133,7 @@ export const DataProvider = ({ children }) => {
       if (unsubEngine) unsubEngine();
       if (appSub) appSub.remove();
     };
-  }, [userId, bootstrapping, restoring, reload]);
+  }, [userId, bootstrapping, restoring, reload, scheduleReload]);
 
   const refresh = useCallback(async () => {
     await syncNow({ manual: true });

@@ -143,3 +143,30 @@ describe('plan shape', () => {
     expect(p.every((x) => x.date > NOW && x.date < at(2026, 5, 17, 0))).toBe(true);
   });
 });
+
+describe('monthly summary reminder', () => {
+  // 30 Jun 2026 at 12:00 local: the 1st of July is inside the 7-day window.
+  const now = new Date(2026, 5, 30, 12, 0, 0, 0);
+
+  it('schedules one summary on the 1st at 09:00 for the month that just ended', () => {
+    const p = planReminders({ now, monthlySummary: true, daily: { enabled: false }, billsEnabled: false });
+    const s = p.filter((r) => r.id.startsWith('mm-summary-'));
+    expect(s).toHaveLength(1);
+    expect(s[0].date.getMonth()).toBe(6); // July
+    expect(s[0].date.getDate()).toBe(1);
+    expect(s[0].date.getHours()).toBe(9);
+    expect(s[0].body).toContain('June');
+    expect(s[0].url).toBe('/(tabs)/analytics');
+  });
+
+  it('is off unless asked for', () => {
+    const p = planReminders({ now, daily: { enabled: false }, billsEnabled: false });
+    expect(p.some((r) => r.id.startsWith('mm-summary-'))).toBe(false);
+  });
+
+  it('does not schedule when the 1st is outside the window', () => {
+    const mid = new Date(2026, 5, 10, 12, 0, 0, 0);
+    const p = planReminders({ now: mid, monthlySummary: true, daily: { enabled: false }, billsEnabled: false });
+    expect(p.some((r) => r.id.startsWith('mm-summary-'))).toBe(false);
+  });
+});

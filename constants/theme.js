@@ -118,7 +118,7 @@ const HERO = ['#FF5A44', '#F32716', '#8A1007'];
 const DARK_GRADIENTS = {
   hero: HERO,
   heroAngles: { start: { x: 0, y: 0 }, end: { x: 1, y: 1 } },
-  bgGlow: ['rgba(243, 39, 22, 0.28)', 'rgba(243, 39, 22, 0.07)', 'transparent'],
+  bgGlow: ['rgba(243, 39, 22, 0.14)', 'rgba(243, 39, 22, 0.03)', 'transparent'],
   income: ['rgba(63, 185, 80, 0.15)', 'rgba(63, 185, 80, 0.05)'],
   expense: ['rgba(255, 106, 88, 0.15)', 'rgba(255, 106, 88, 0.05)'],
   buttonPrimary: ['#FF4A36', '#E01F0F'],
@@ -128,7 +128,7 @@ const DARK_GRADIENTS = {
 
 const LIGHT_GRADIENTS = {
   ...DARK_GRADIENTS,
-  bgGlow: ['rgba(243, 39, 22, 0.17)', 'rgba(243, 39, 22, 0.04)', 'transparent'],
+  bgGlow: ['rgba(243, 39, 22, 0.08)', 'rgba(243, 39, 22, 0.02)', 'transparent'],
   income: ['rgba(31, 138, 59, 0.14)', 'rgba(31, 138, 59, 0.04)'],
   expense: ['rgba(217, 31, 15, 0.12)', 'rgba(217, 31, 15, 0.04)'],
   glass: ['rgba(20, 20, 20, 0.05)', 'rgba(20, 20, 20, 0.02)'],
@@ -136,8 +136,8 @@ const LIGHT_GRADIENTS = {
 
 const shadows = (ink, glow, strength) => ({
   card: { shadowColor: ink, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3 * strength, shadowRadius: 12, elevation: 6 },
-  glow: { shadowColor: glow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.5, shadowRadius: 22, elevation: 10 },
-  glowAccent: { shadowColor: '#F2A93B', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 8 },
+  glow: { shadowColor: ink, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.28 * strength, shadowRadius: 18, elevation: 8 },
+  glowAccent: { shadowColor: ink, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2 * strength, shadowRadius: 12, elevation: 6 },
   sheet: { shadowColor: ink, shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.4 * strength, shadowRadius: 24, elevation: 12 },
 });
 const DARK_SHADOWS = shadows('#000', '#F32716', 1);

@@ -1,17 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, FONT, RADIUS, SPACING, TEXT_STYLES, themedStyles } from '../../constants/theme';
+import { COLORS, FONT, RADIUS, SPACING, themedStyles } from '../../constants/theme';
 import GradientBackground from '../../components/GradientBackground';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import CategoryEditor from '../../components/categories/CategoryEditor';
+import PageHeader from '../../components/ui/PageHeader';
 import { useData } from '../../context/data/DataProvider';
 import { useToast } from '../../components/ui/Toast';
 
 export default function Categories() {
-  const router = useRouter();
   const { categories, transactions, addCategory, updateCategory, deleteCategory } = useData();
   const { show } = useToast();
   const [type, setType] = useState('expense');
@@ -37,14 +36,7 @@ export default function Categories() {
   return (
     <GradientBackground>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <View style={{ paddingHorizontal: SPACING.xl, paddingTop: SPACING.md, paddingBottom: SPACING.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back}>
-              <Ionicons name="chevron-back" size={22} color={COLORS.textPrimary} />
-            </Pressable>
-            <Text style={[TEXT_STYLES.h1, { marginLeft: SPACING.md }]}>Categories</Text>
-          </View>
-        </View>
+        <PageHeader title="Categories" />
 
         <View style={{ paddingHorizontal: SPACING.xl, marginBottom: SPACING.lg }}>
           <SegmentedControl

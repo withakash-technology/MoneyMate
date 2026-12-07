@@ -21,13 +21,19 @@ const TAB_DEFS = [
 export default function TabsLayout() {
   return (
     <Tabs
-      screenOptions={{ headerShown: false, tabBarShowLabel: false, sceneStyle: { backgroundColor: COLORS.bg } }}
+      screenOptions={{
+        headerShown: false,
+        tabBarShowLabel: false,
+        // Fade between tabs instead of an instant swap (custom tabBar, so the
+        // default transition is not drawn for us).
+        animation: 'fade',
+        sceneStyle: { backgroundColor: COLORS.bg },
+      }}
       tabBar={(props) => <BottomBar {...props} />}
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="history" />
       <Tabs.Screen name="analytics" />
-      <Tabs.Screen name="categories" options={{ href: null }} />
       <Tabs.Screen name="settings" />
     </Tabs>
   );
