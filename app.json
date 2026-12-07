@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoneyMate",
     "slug": "moneymate",
-    "version": "2.0.4",
+    "version": "2.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "moneymate",
@@ -19,7 +19,7 @@
         "backgroundColor": "#141414"
       },
       "package": "com.akash.moneymate",
-      "versionCode": 16,
+      "versionCode": 17,
       "navigationBar": {
         "backgroundColor": "#141414",
         "barStyle": "light-content"
