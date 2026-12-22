@@ -95,7 +95,32 @@
           "faceIDPermission": "Allow MoneyMate to use Face ID to unlock the app."
         }
       ],
-      "react-native-nfc-manager"
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Allow MoneyMate to read your metro card.",
+          "includeNdefEntitlement": false
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "MoneyWidget",
+              "label": "MoneyMate",
+              "description": "Add expenses and income, and see what you spent today",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

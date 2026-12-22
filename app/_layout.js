@@ -13,6 +13,7 @@ import { ToastProvider } from '../components/ui/Toast';
 import { ensureFirstLaunchPermission } from '../lib/notifications';
 import AppLockGate from '../components/AppLockGate';
 import RemindersBootstrap from '../components/RemindersBootstrap';
+import WidgetSync from '../components/tools/widget/WidgetSync';
 import ErrorBoundary from '../components/ErrorBoundary';
 import DialogHost from '../components/ui/DialogHost';
 import UpdateChecker from '../components/UpdateChecker';
@@ -92,6 +93,7 @@ function ThemedApp() {
             <ToastProvider key={version}>
               <AppLockGate>
                 <RemindersBootstrap />
+                <WidgetSync />
                 <UpdateChecker />
                 <RootStack />
               </AppLockGate>
