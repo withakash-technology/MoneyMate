@@ -7,7 +7,6 @@ import { COLORS, FONT, SPACING, TEXT_STYLES, themedStyles } from '../../constant
 import GradientBackground from '../../components/GradientBackground';
 import HeroBalanceCard from '../../components/HeroBalanceCard';
 import BudgetProgressBar from '../../components/BudgetProgressBar';
-import NetWorthCard from '../../components/home/NetWorthCard';
 import QuickActions from '../../components/QuickActions';
 import SyncIndicator from '../../components/SyncIndicator';
 import { HomeFeatureCards } from '../../components/home/featureCards';
@@ -128,8 +127,6 @@ export default function Dashboard() {
               onSet={() => router.push('/settings/budget')}
             />
           </View>
-
-          <NetWorthCard />
 
           <HomeFeatureCards />
 

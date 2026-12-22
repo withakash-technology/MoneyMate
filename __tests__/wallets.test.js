@@ -75,11 +75,11 @@ describe('wallets feature', () => {
     expect(q).toHaveLength(1);
   });
 
-  test('debt entries with a wallet affect its balance (read straight from the table)', async () => {
+  test('debt entries do not change wallet balances', async () => {
     const { db, store } = await setup();
     const cash = (await store.snapshot()).features.wallets.wallets[0];
     await db.run("INSERT INTO debt_entries (id, person_id, wallet_id, kind, amount_minor) VALUES ('d1','p',?,'lent',1500)", [cash.id]);
-    expect((await store.snapshot()).features.wallets.balances[cash.id]).toBe(-1500);
+    expect((await store.snapshot()).features.wallets.balances[cash.id]).toBe(0);
   });
 
   test('adjustBalance sets the opening balance so balance equals the target', async () => {

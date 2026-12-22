@@ -25,15 +25,9 @@ describe('computeBalances', () => {
     expect(b).toEqual({ cash: 9900, bkash: 600 });
   });
 
-  test('debt effects only apply when a wallet is set', () => {
-    const debts = [
-      { kind: 'lent', amount_minor: 1000, wallet_id: 'cash' },
-      { kind: 'borrowed', amount_minor: 400, wallet_id: 'bkash' },
-      { kind: 'got_back', amount_minor: 300, wallet_id: 'cash' },
-      { kind: 'paid_back', amount_minor: 100, wallet_id: 'bkash' },
-      { kind: 'lent', amount_minor: 9999, wallet_id: null },
-    ];
-    expect(computeBalances({ wallets, debts })).toEqual({ cash: 9300, bkash: 800 });
+  test('Dena-Paona entries never move wallet money, even with a wallet id', () => {
+    const debts = [{ kind: 'lent', amount_minor: 1000, wallet_id: 'cash' }];
+    expect(computeBalances({ wallets, debts })).toEqual(computeBalances({ wallets }));
   });
 
   test('archived wallets keep their balance but are left out of the total', () => {

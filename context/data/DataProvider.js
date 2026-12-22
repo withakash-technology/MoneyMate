@@ -6,7 +6,6 @@ import { createDataStore } from '../../lib/data/store';
 import { computeMonthlyStats, computeMultiMonthStats } from '../../lib/data/stats';
 import { getEngine, startAutoSync, syncSoon, syncNow } from '../../lib/sync';
 import { maybeAlertBudget } from '../../lib/notifications';
-import { maybeScan } from '../../lib/smsScan';
 import { logError } from '../../lib/log';
 
 const EMPTY = {
@@ -62,7 +61,7 @@ export const DataProvider = ({ children }) => {
   }, []);
 
   // Writes often come in bursts (recurring posts, a sync pulling many rows,
-  // SMS import). Each one used to trigger a full snapshot; now a burst is
+  // etc). Each one used to trigger a full snapshot; now a burst is
   // coalesced into one reload shortly after the last change.
   const reloadTimer = useRef(null);
   const scheduleReload = useCallback(() => {
@@ -119,7 +118,6 @@ export const DataProvider = ({ children }) => {
         appSub = AppState.addEventListener('change', (next) => {
           if (next === 'active') {
             store.processRecurringDue().catch((e) => logError('recurring', e));
-            maybeScan(store.features.sms);
           }
         });
       } catch (e) {

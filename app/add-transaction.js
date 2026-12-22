@@ -69,7 +69,7 @@ export default function AddTransaction() {
   const [splitPersonId, setSplitPersonId] = useState(null);
   const [splitShare, setSplitShare] = useState('');
   const [addingPerson, setAddingPerson] = useState(false);
-  // Route params prefill a NEW transaction (reminders, SMS and debts link here).
+  // Route params prefill a NEW transaction (reminders and debts link here).
   const pre = existing || !params ? {} : params;
   const wantedType = existing?.type || str(pre.type);
   const initialType = TYPES.includes(wantedType) ? wantedType : 'expense';
@@ -206,13 +206,12 @@ export default function AddTransaction() {
           created_at: date.toISOString(),
         });
         if (splitting) {
-          // The wallet paid the full amount: this lent entry takes the share out
-          // of the wallet and records that the person owes it back.
+          // Dena-Paona is a separate vault: this only records who owes what and
+          // never changes wallet balances or transaction totals.
           await debtsApi.addEntry({
             personId: splitPersonId,
             kind: 'lent',
             amount_minor: shareMinor,
-            walletId: walletId || defaultWallet?.id || null,
             note: title_ || 'Shared expense',
           });
         }

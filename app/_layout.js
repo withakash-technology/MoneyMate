@@ -63,7 +63,6 @@ function RootStack() {
         <Stack.Screen name="settings/delete-data" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="wallets" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="debts" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="sms-review" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
     </Stack>
   );
