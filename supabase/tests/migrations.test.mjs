@@ -56,7 +56,7 @@ pass(`chain applies in order: ${files.join(', ')}`);
 // 2. idempotent. (a) each new file run twice in a row on a fresh chain: 2nd run is a no-op
 const sql = (f) => readFileSync(join(dir, f), 'utf8');
 const mainDb = db;
-for (const f of files.filter((x) => /^000[678]/.test(x))) {
+for (const f of files.filter((x) => /^000[6789]/.test(x))) {
   db = await mk();
   for (const g of files.filter((x) => x <= f)) await db.exec(sql(g));
   const once = await fingerprint();
@@ -68,11 +68,11 @@ for (const f of files.filter((x) => /^000[678]/.test(x))) {
 // (b) re-running the whole new chain 0006..0008 in order on the finished DB is a no-op
 db = mainDb;
 const before = await fingerprint();
-for (const f of files.filter((x) => /^000[678]/.test(x))) await db.exec(sql(f));
+for (const f of files.filter((x) => /^000[6789]/.test(x))) await db.exec(sql(f));
 assert.equal(await fingerprint(), before, 're-running 0006-0008 changed something');
 pass('re-running 0006, 0007, 0008 in order on the finished DB is a no-op');
 const applied = (await db.query(`select version from public.app_migrations order by 1`)).rows.map((r) => r.version);
-assert.ok(['0006_bills', '0007_wallets', '0008_debts'].every((v) => applied.includes(v)));
+assert.ok(['0006_bills', '0007_wallets', '0008_debts', '0009_tool_items'].every((v) => applied.includes(v)));
 pass('app_migrations records 0006, 0007, 0008');
 
 // helpers

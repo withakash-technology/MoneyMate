@@ -65,6 +65,15 @@ export default function Dashboard() {
               <Text style={[TEXT_STYLES.h2, { textTransform: 'capitalize' }]} numberOfLines={1}>{name}</Text>
             </View>
             <SyncIndicator />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              onPress={() => router.push('/(tabs)/settings')}
+              hitSlop={8}
+              style={styles.gear}
+            >
+              <Ionicons name="settings-outline" size={22} color={COLORS.textSecondary} />
+            </Pressable>
           </View>
 
           <SessionBanner />
@@ -172,6 +181,7 @@ export default function Dashboard() {
 const styles = themedStyles(() => ({
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.xl, paddingTop: SPACING.md, paddingBottom: SPACING.md },
   avatar: { width: 48, height: 48, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.tint, borderWidth: 1, borderColor: COLORS.tintBorder },
+  gear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: SPACING.xs },
   avatarText: { color: COLORS.primary, fontFamily: FONT.bold, fontSize: 20 },
   greet: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 13 },
   profileRow: { paddingHorizontal: SPACING.xl, gap: SPACING.sm },

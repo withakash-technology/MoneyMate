@@ -15,7 +15,7 @@ const TAB_DEFS = [
   { name: 'history', label: 'History', icon: 'receipt', iconOutline: 'receipt-outline' },
   { name: 'add', label: 'Add', special: true },
   { name: 'analytics', label: 'Stats', icon: 'pie-chart', iconOutline: 'pie-chart-outline' },
-  { name: 'settings', label: 'Settings', icon: 'settings', iconOutline: 'settings-outline' },
+  { name: 'tools', label: 'Tools', icon: 'grid', iconOutline: 'grid-outline' },
 ];
 
 export default function TabsLayout() {
@@ -34,7 +34,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="history" />
       <Tabs.Screen name="analytics" />
-      <Tabs.Screen name="settings" />
+      <Tabs.Screen name="tools" />
+      {/* Settings is opened from Home (avatar or gear), not from the bar. */}
+      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   );
 }

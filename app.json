@@ -94,7 +94,9 @@
         {
           "faceIDPermission": "Allow MoneyMate to use Face ID to unlock the app."
         }
-      ]
+      ],
+      "react-native-nfc-manager",
+      "react-native-android-widget"
     ],
     "experiments": {
       "typedRoutes": false

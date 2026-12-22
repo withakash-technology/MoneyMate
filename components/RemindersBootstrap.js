@@ -12,6 +12,7 @@ import {
   rescheduleReminders,
   subscribeReminderPrefs,
 } from '../lib/reminders';
+import { planToolReminders } from '../lib/tools/reminders';
 import { toDisplayNumber } from '../lib/money';
 import { formatAmount } from '../utils/currency';
 import { safeParse, isSameDay } from '../utils/date';
@@ -31,6 +32,8 @@ const RemindersBootstrap = () => {
   // Debts feed in here once the debts module exposes due dates:
   // [{ id, person_name, due_date, amount_minor, direction: 'pabo' | 'dibo' }]
   const { data: debtsData } = useFeature('debts');
+  const { data: toolsData } = useFeature('tools');
+  const toolItems = toolsData?.items;
   const debts = useMemo(() => (debtsData && debtsData.people ? dueDebtsForReminders(debtsData) : []), [debtsData]);
 
   useEffect(() => {
@@ -66,10 +69,11 @@ const RemindersBootstrap = () => {
         loggedToday,
         formatAmount: (minor) => formatAmount(toDisplayNumber(minor), currency),
       });
-      rescheduleReminders(plan).catch((e) => logError('reminders.reschedule', e));
+      const all = plan.concat(planToolReminders({ items: toolItems || [], now: new Date() }));
+      rescheduleReminders(all).catch((e) => logError('reminders.reschedule', e));
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [hydrated, isAuthenticated, prefs, recurring, debts, loggedToday, currency, foregroundTick]);
+  }, [hydrated, isAuthenticated, prefs, recurring, debts, loggedToday, currency, foregroundTick, toolItems]);
 
   // ---- notification taps: route only once signed in and unlocked
   const [pendingUrl, setPendingUrl] = useState(null);

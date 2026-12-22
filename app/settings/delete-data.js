@@ -36,6 +36,7 @@ export default function DeleteDataPage() {
       if (user?.id) {
         await Promise.all([
           supabase.from('transactions').delete().eq('user_id', user.id),
+          supabase.from('tool_items').delete().eq('user_id', user.id),
           supabase.from('categories').delete().eq('user_id', user.id),
           supabase.from('recurring_transactions').delete().eq('user_id', user.id),
           supabase.from('user_settings').delete().eq('user_id', user.id),
@@ -97,7 +98,7 @@ export default function DeleteDataPage() {
           >
             <Ionicons name="warning" size={20} color={COLORS.danger} style={{ marginRight: SPACING.sm, marginTop: 2 }} />
             <Text style={{ color: COLORS.textPrimary, fontFamily: FONT.regular, fontSize: 14, lineHeight: 20, flex: 1 }}>
-              This will <Text style={{ fontFamily: FONT.semibold, color: COLORS.danger }}>permanently delete</Text> every transaction, category, recurring item, and setting from both the cloud and this device. The action cannot be undone.
+              This will <Text style={{ fontFamily: FONT.semibold, color: COLORS.danger }}>permanently delete</Text> every transaction, category, recurring item, tool record, and setting from both the cloud and this device. The action cannot be undone.
             </Text>
           </View>
 
