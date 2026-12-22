@@ -58,7 +58,7 @@ export const ItemRow = ({ icon, color, title, subtitle, value, valueColor, onPre
 
 // Add / edit form in a bottom sheet. onSubmit may throw: the message is shown
 // and the sheet stays open. onDelete (edit only) is confirmed first.
-export const FormSheet = ({ visible, title, onClose, onSubmit, onDelete, submitLabel = 'Save', children }) => {
+export const FormSheet = ({ visible, title, onClose, onSubmit, onDelete, deleteMessage, submitLabel = 'Save', children }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -79,7 +79,7 @@ export const FormSheet = ({ visible, title, onClose, onSubmit, onDelete, submitL
   };
 
   const confirmDelete = () => {
-    Alert.alert('Delete this?', 'This cannot be undone.', [
+    Alert.alert('Delete this?', deleteMessage ? `${deleteMessage} This cannot be undone.` : 'This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',

@@ -10,6 +10,7 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
+import { deleteAllPhotos } from '../../components/tools/warranty/photoStore';
 import { supabase } from '../../lib/supabase';
 import { clearLocalDataTables, KEYS, remove } from '../../lib/storage';
 import { hSuccess, hError } from '../../utils/haptics';
@@ -55,6 +56,7 @@ export default function DeleteDataPage() {
       }
       // Wipe local data + last-user marker so next login is clean.
       await clearLocalDataTables();
+      await deleteAllPhotos();
       await remove(KEYS.LAST_USER_ID);
       hSuccess();
       if (accountDeleted) {

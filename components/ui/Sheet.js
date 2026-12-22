@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { COLORS, RADIUS, SHADOWS, SPACING, themedStyles } from '../../constants/theme';
+import { useAppLocked } from '../../context/LockContext';
 
 // A bottom sheet floats over a dimmed backdrop, leaves the top of the screen
 // visible, and rises from the bottom edge. Tap the backdrop or drag the handle
@@ -26,6 +27,8 @@ const Sheet = ({ visible, onClose, children }) => {
   // has ~10 sheets; without this all of them mount on every render.
   const [everOpened, setEverOpened] = useState(visible);
   if (visible && !everOpened) setEverOpened(true);
+  // A native modal draws above the lock screen, so it hides while locked.
+  const locked = useAppLocked();
 
   useEffect(() => {
     if (visible) {
@@ -58,7 +61,7 @@ const Sheet = ({ visible, onClose, children }) => {
   if (!everOpened) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={close} statusBarTranslucent>
+    <Modal visible={visible && !locked} transparent animationType="none" onRequestClose={close} statusBarTranslucent>
       <GestureHandlerRootView style={StyleSheet.absoluteFill}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
           <Pressable

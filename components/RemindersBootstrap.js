@@ -8,6 +8,7 @@ import { useAppLocked } from './AppLockGate';
 import { getNotifications } from '../lib/notifications';
 import {
   getReminderPrefs,
+  cancelReminders,
   planReminders,
   rescheduleReminders,
   subscribeReminderPrefs,
@@ -24,7 +25,7 @@ const DEBOUNCE_MS = 1500;
 // the right screen when they tap one. Renders nothing.
 const RemindersBootstrap = () => {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, bootstrapping } = useAuth();
   const locked = useAppLocked();
   const { hydrated, transactions, recurring, settings } = useData();
   const [prefs, setPrefs] = useState(null);
@@ -54,6 +55,12 @@ const RemindersBootstrap = () => {
     const now = new Date();
     return transactions.some((t) => !t.recurring_id && isSameDay(safeParse(t.created_at), now));
   }, [transactions]);
+
+  // Signed out: nothing already scheduled (bills, medicine names) may fire.
+  useEffect(() => {
+    if (bootstrapping || isAuthenticated) return;
+    cancelReminders().catch((e) => logError('reminders.cancel', e));
+  }, [bootstrapping, isAuthenticated]);
 
   const currency = settings?.currency;
   useEffect(() => {

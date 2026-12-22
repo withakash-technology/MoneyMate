@@ -11,7 +11,11 @@ let mockSegments = [];
 const mockRouter = { push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => false) };
 
 jest.mock('../../context/AuthContext', () => ({ useAuth: () => mockAuth }));
-jest.mock('../../context/data/DataProvider', () => ({ useData: () => mockData }));
+jest.mock('../../context/data/DataProvider', () => ({
+  useData: () => mockData,
+  // No saved namaz settings: the widget shows no prayer line.
+  useFeature: () => ({ data: { items: [] } }),
+}));
 jest.mock('../../components/AppLockGate', () => ({ useAppLocked: () => false }));
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useSegments: () => mockSegments }));
 jest.mock('../../lib/widget', () => ({ syncWidget: jest.fn() }));

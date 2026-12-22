@@ -150,7 +150,7 @@ const WarrantyForm = ({ visible, item, onClose, add, update, remove }) => {
         ) : null}
       </View>
       {pickError ? <Text style={[styles.note, { color: COLORS.danger }]}>{pickError}</Text> : null}
-      <Text style={TEXT_STYLES.caption}>Photos are kept only on this phone. They do not sync with your account.</Text>
+      <Text style={TEXT_STYLES.caption}>Photos do not sync with your MoneyMate account. Your phone&apos;s own backup may include them.</Text>
       <PhotoViewer uri={viewing ? preview : null} onClose={() => setViewing(false)} />
     </FormSheet>
   );

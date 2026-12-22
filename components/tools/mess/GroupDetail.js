@@ -144,6 +144,7 @@ const GroupDetail = ({ group }) => {
         onClose={() => setForm(null)}
         onSubmit={() => groups.update(group.id, formToGroup(form, group, expenses))}
         onDelete={removeGroup}
+        deleteMessage="Every expense in this group is deleted too."
       >
         <GroupForm value={form} onChange={setForm} />
       </FormSheet>

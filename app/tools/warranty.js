@@ -70,14 +70,14 @@ export default function WarrantyScreen() {
         <EmptyState
           icon="shield-checkmark-outline"
           title="No warranties yet"
-          subtitle="Keep the purchase date and receipt of things you buy. Receipt photos stay on this phone."
+          subtitle="Keep the purchase date and receipt of things you buy. Receipt photos do not sync."
           action={<Button title="Add warranty" onPress={openAdd} fullWidth={false} />}
         />
       ) : (
         <>
           {running.length ? <Group title="Under warranty">{running.map(row)}</Group> : null}
           {ended.length ? <Group title="Warranty ended">{ended.map(row)}</Group> : null}
-          <Text style={TEXT_STYLES.caption}>Receipt photos are kept only on this phone. They do not sync with your account.</Text>
+          <Text style={TEXT_STYLES.caption}>Receipt photos do not sync with your MoneyMate account. Your phone&apos;s own backup may include them.</Text>
         </>
       )}
       <WarrantyForm

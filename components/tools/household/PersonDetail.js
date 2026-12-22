@@ -216,6 +216,7 @@ const PersonDetail = ({ person }) => {
         onClose={() => setForm(null)}
         onSubmit={() => people.update(person.id, formToPerson(form))}
         onDelete={removePerson}
+        deleteMessage="Their attendance, advances and salary records are deleted too."
       >
         <PersonForm value={form} onChange={setForm} />
       </FormSheet>

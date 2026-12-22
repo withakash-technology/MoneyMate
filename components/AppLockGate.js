@@ -1,8 +1,9 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONT, SPACING, TEXT_STYLES, themedStyles } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import { LockedCtx, useAppLocked } from '../context/LockContext';
 import Button from './ui/Button';
 import Logo from './Logo';
 import {
@@ -15,10 +16,9 @@ import {
 } from '../lib/appLock';
 import { logError } from '../lib/log';
 
-const LockedCtx = createContext(false);
-// True while the lock screen is covering the app (screens below stay mounted
-// so the user returns to exactly where they were).
-export const useAppLocked = () => useContext(LockedCtx);
+// Screens below stay mounted while locked, so the user returns to exactly
+// where they were.
+export { useAppLocked };
 
 // Wraps the signed-in part of the app. Welcome / login are never locked:
 // the lock only applies when someone is already signed in on a cold start
